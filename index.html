@@ -25,6 +25,7 @@
   --accent:#1f4e79;
   --accent-ink:#ffffff;
   --track:#eee9dc;
+  --band:#dcead9;
   --input-bg:#ffffff;
   --on-ink:#ffffff;
   --overlay:rgba(27,42,68,.45);
@@ -50,6 +51,7 @@
   --accent:#7fa8cc;
   --accent-ink:#ffffff;
   --track:#28323f;
+  --band:#22352f;
   --input-bg:#1b2330;
   --on-ink:#141a24;
   --overlay:rgba(0,0,0,.6);
@@ -489,6 +491,16 @@ var SS = { verifier: "xert.code_verifier", state: "xert.state", pending: "xert.p
  * @returns {HTMLElement|null} The element, or null when there is none.
  */
 function $(id){ return document.getElementById(id); }
+/** Returns the current value of a CSS custom property (the resolved colour
+ * for the active theme). The SVG charts are built in JS, so they read the
+ * theme colours through this instead of hardcoding light-mode hex values.
+ * @param {string} name - The custom property name, e.g. "--track".
+ * @returns {string} The resolved value, or "" when unset.
+ */
+function cssVar(name){
+  try { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+  catch(e){ return ""; }
+}
 /** Creates an element with an optional class and text content. Text is set via textContent, never innerHTML, so values cannot inject markup.
  * @param {string} tag - The element tag name.
  * @param {string} [cls] - Optional class name.
@@ -1246,7 +1258,7 @@ function ringSVG(size, frac, color, label){
   var f = Math.max(0, Math.min(1, frac || 0));
   var off = c * (1 - f);
   return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + ' ' + size + '" role="img" aria-label="' + esc(label) + '">'
-    + '<circle cx="' + size/2 + '" cy="' + size/2 + '" r="' + r + '" fill="none" stroke="#eee9dc" stroke-width="9"/>'
+    + '<circle cx="' + size/2 + '" cy="' + size/2 + '" r="' + r + '" fill="none" stroke="' + cssVar("--track") + '" stroke-width="9"/>'
     + '<circle cx="' + size/2 + '" cy="' + size/2 + '" r="' + r + '" fill="none" stroke="' + color + '" stroke-width="9" stroke-linecap="round"'
     + ' stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + off.toFixed(1) + '" transform="rotate(-90 ' + size/2 + ' ' + size/2 + ')"/></svg>';
 }
@@ -1285,27 +1297,27 @@ function lineChart(points, w, h){
   function Ytp(v){ return pad.t + (h - pad.t - pad.b) * (1 - (v - tpMin) / (tpMax - tpMin)); }
   function Yload(v){ return pad.t + (h - pad.t - pad.b) * (1 - v / loadMax); }
   var s = '<svg viewBox="0 0 ' + w + ' ' + h + '" style="width:100%;height:auto" role="img" aria-label="Fitness and form chart">';
-  s += '<line x1="' + pad.l + '" y1="' + (h - pad.b) + '" x2="' + (w - pad.r) + '" y2="' + (h - pad.b) + '" stroke="#e3ded2"/>';
+  s += '<line x1="' + pad.l + '" y1="' + (h - pad.b) + '" x2="' + (w - pad.r) + '" y2="' + (h - pad.b) + '" stroke="' + cssVar("--line") + '"/>';
   points.forEach(function(p, i){
     var bw = Math.max(4, (w - pad.l - pad.r) / Math.max(points.length, 1) * 0.5);
     var y = Yload(p.load || 0);
-    s += '<rect x="' + (X(i) - bw/2).toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(0, (h - pad.b - y)).toFixed(1) + '" fill="#e8c98a" rx="2"/>';
+    s += '<rect x="' + (X(i) - bw/2).toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(0, (h - pad.b - y)).toFixed(1) + '" fill="' + cssVar("--high") + '" rx="2"/>';
   });
   var d = "";
   points.forEach(function(p, i){
     if (p.tp == null) return;
     d += (d ? " L" : "M") + X(i).toFixed(1) + " " + Ytp(p.tp).toFixed(1);
   });
-  if (d) s += '<path d="' + d + '" fill="none" stroke="#1f4e79" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
+  if (d) s += '<path d="' + d + '" fill="none" stroke="' + cssVar("--accent") + '" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
   points.forEach(function(p, i){
     if (p.tp == null) return;
-    s += '<circle cx="' + X(i).toFixed(1) + '" cy="' + Ytp(p.tp).toFixed(1) + '" r="3" fill="#1f4e79"/>';
+    s += '<circle cx="' + X(i).toFixed(1) + '" cy="' + Ytp(p.tp).toFixed(1) + '" r="3" fill="' + cssVar("--accent") + '"/>';
   });
   points.forEach(function(p, i){
-    if (i % 2 === 0) s += '<text x="' + X(i).toFixed(1) + '" y="' + (h - 6) + '" font-size="10" fill="#6b7686" text-anchor="middle" font-family="IBM Plex Mono, monospace">' + esc(p.x) + '</text>';
+    if (i % 2 === 0) s += '<text x="' + X(i).toFixed(1) + '" y="' + (h - 6) + '" font-size="10" fill="' + cssVar("--muted") + '" text-anchor="middle" font-family="IBM Plex Mono, monospace">' + esc(p.x) + '</text>';
   });
-  s += '<text x="4" y="' + (pad.t + 8) + '" font-size="10" fill="#6b7686" font-family="IBM Plex Mono, monospace">' + Math.round(tpMax) + 'W</text>';
-  s += '<text x="4" y="' + (h - pad.b) + '" font-size="10" fill="#6b7686" font-family="IBM Plex Mono, monospace">' + Math.round(tpMin) + 'W</text>';
+  s += '<text x="4" y="' + (pad.t + 8) + '" font-size="10" fill="' + cssVar("--muted") + '" font-family="IBM Plex Mono, monospace">' + Math.round(tpMax) + 'W</text>';
+  s += '<text x="4" y="' + (h - pad.b) + '" font-size="10" fill="' + cssVar("--muted") + '" font-family="IBM Plex Mono, monospace">' + Math.round(tpMin) + 'W</text>';
   s += '</svg>';
   return s;
 }
@@ -1329,18 +1341,18 @@ function sparkline(vals, w, h, band){
   function Y(v){ return pad.t + (h - pad.t - pad.b) * (1 - (v - min) / (max - min)); }
   var s = '<svg viewBox="0 0 ' + w + ' ' + h + '" style="width:100%;height:auto" role="img" aria-label="HRV sparkline">';
   if (band){
-    s += '<rect x="' + pad.l + '" y="' + Y(band.hi).toFixed(1) + '" width="' + (w - pad.l - pad.r) + '" height="' + Math.max(2, Y(band.lo) - Y(band.hi)).toFixed(1) + '" fill="#dcead9"/>';
+    s += '<rect x="' + pad.l + '" y="' + Y(band.hi).toFixed(1) + '" width="' + (w - pad.l - pad.r) + '" height="' + Math.max(2, Y(band.lo) - Y(band.hi)).toFixed(1) + '" fill="' + cssVar("--band") + '"/>';
   }
   var d = "";
   vals.forEach(function(v, i){
     if (v == null) return;
     d += (d ? " L" : "M") + X(i).toFixed(1) + " " + Y(v).toFixed(1);
   });
-  if (d) s += '<path d="' + d + '" fill="none" stroke="#256b5e" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
+  if (d) s += '<path d="' + d + '" fill="none" stroke="' + cssVar("--good") + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
   vals.forEach(function(v, i){
     if (v == null) return;
     var last = (i === vals.length - 1);
-    s += '<circle cx="' + X(i).toFixed(1) + '" cy="' + Y(v).toFixed(1) + '" r="' + (last ? 3.5 : 2) + '" fill="' + (last ? "#a63a2e" : "#256b5e") + '"/>';
+    s += '<circle cx="' + X(i).toFixed(1) + '" cy="' + Y(v).toFixed(1) + '" r="' + (last ? 3.5 : 2) + '" fill="' + (last ? cssVar("--bad") : cssVar("--good")) + '"/>';
   });
   s += '</svg>';
   return s;
@@ -1364,9 +1376,9 @@ function renderToday(){
   $("todayStars").textContent = (stars != null) ? ("★".repeat(Math.round(stars)) + "☆".repeat(Math.max(0, 5 - Math.round(stars)))) : "—";
   if (tx){
     $("todayRings").innerHTML =
-      ringBlock("Low", done ? (done.low || 0) : 0, tx.low || 0, "#2e7d6b") +
-      ringBlock("High", done ? (done.high || 0) : 0, tx.high || 0, "#b7791f") +
-      ringBlock("Peak", done ? (done.peak || 0) : 0, tx.peak || 0, "#a63a2e");
+      ringBlock("Low", done ? (done.low || 0) : 0, tx.low || 0, cssVar("--low")) +
+      ringBlock("High", done ? (done.high || 0) : 0, tx.high || 0, cssVar("--high")) +
+      ringBlock("Peak", done ? (done.peak || 0) : 0, tx.peak || 0, cssVar("--peak"));
   } else {
     $("todayRings").innerHTML = '<p class="small">No XSS target from Xert for today yet.</p>';
   }
@@ -1430,13 +1442,13 @@ function renderBuckets(){
   var weekA = sumXss(acts, ws, we), weekP = plannedXss(DATA.calendar, ws, we);
   var monA = sumXss(acts, ms, me), monP = plannedXss(DATA.calendar, ms, me);
   $("weekRings").innerHTML =
-    ringBlock("Low", weekA.low, weekP.low, "#2e7d6b") +
-    ringBlock("High", weekA.high, weekP.high, "#b7791f") +
-    ringBlock("Peak", weekA.peak, weekP.peak, "#a63a2e");
+    ringBlock("Low", weekA.low, weekP.low, cssVar("--low")) +
+    ringBlock("High", weekA.high, weekP.high, cssVar("--high")) +
+    ringBlock("Peak", weekA.peak, weekP.peak, cssVar("--peak"));
   $("monthRings").innerHTML =
-    ringBlock("Low", monA.low, monP.low, "#2e7d6b") +
-    ringBlock("High", monA.high, monP.high, "#b7791f") +
-    ringBlock("Peak", monA.peak, monP.peak, "#a63a2e");
+    ringBlock("Low", monA.low, monP.low, cssVar("--low")) +
+    ringBlock("High", monA.high, monP.high, cssVar("--high")) +
+    ringBlock("Peak", monA.peak, monP.peak, cssVar("--peak"));
   $("weekTotals").innerHTML =
     '<div class="kv"><span>Done this week</span><b class="mono">' + fmtXss(weekA.total) + ' XSS · ' + weekA.count + ' rides · ' + Math.round(weekA.minutes) + ' min</b></div>'
     + '<div class="kv"><span>Prescribed this week</span><b class="mono">' + (weekP.total ? fmtXss(weekP.total) + ' XSS' : 'not set in the Xert calendar') + '</b></div>';
@@ -1562,13 +1574,19 @@ function renderHeatmap(){
   });
   var max = 0;
   Object.keys(byDay).forEach(function(k){ if (byDay[k] > max) max = byDay[k]; });
+  /* Green scale from the track colour (rest) up to the Low teal (hardest day).
+     Dark mode uses the same steps darkened, so the cells read on the dark
+     background instead of glowing light cream. */
+  var lightScale = ["#eee9dc", "#cfe0d8", "#9cc4b4", "#5da08c", "#2e7d6b"];
+  var darkScale = ["#28323f", "#1f3a33", "#2e5a4e", "#3d7a68", "#4aa897"];
+  var scale = currentTheme() === "dark" ? darkScale : lightScale;
   function shade(v){
-    if (!v) return "#eee9dc";
+    if (!v) return scale[0];
     var f = Math.min(1, v / (max || 1));
-    if (f < 0.25) return "#cfe0d8";
-    if (f < 0.5) return "#9cc4b4";
-    if (f < 0.75) return "#5da08c";
-    return "#2e7d6b";
+    if (f < 0.25) return scale[1];
+    if (f < 0.5) return scale[2];
+    if (f < 0.75) return scale[3];
+    return scale[4];
   }
   var html = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(function(d){ return '<div class="dow">' + d + '</div>'; }).join("");
   var startDow = (first.getDay() + 6) % 7;
@@ -2148,6 +2166,9 @@ function currentTheme(){
   return document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
 }
 /** Applies a theme, saves the choice, and updates the toggle button label.
+ * The CSS-variable parts of the page (background, cards, text) follow the
+ * theme on their own; the SVG charts and heatmap are built in JS from the
+ * theme colours, so they are re-rendered here when data is loaded.
  * @param {string} theme - "light" or "dark".
  */
 function applyTheme(theme){
@@ -2156,6 +2177,7 @@ function applyTheme(theme){
   try { localStorage.setItem(LS.theme, theme); } catch(e){}
   var b = $("themeBtn");
   if (b) b.textContent = theme === "dark" ? "Light mode" : "Dark mode";
+  if (typeof DATA !== "undefined" && DATA.user) renderAll();
 }
 /** Switches between light and dark.
  */
