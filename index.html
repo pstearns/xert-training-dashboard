@@ -799,6 +799,30 @@ function plainApiError(status, j){
   if (status === 429) return "Xert is rate-limiting us — waiting a moment and trying again.";
   return msg || ("Xert returned HTTP " + status + ".");
 }
+/** Fetches one Xert API request through the same-origin proxy when it is
+ * deployed, falling back to a direct fetch when it is not (local use).
+ * Xert's API endpoints send no CORS headers, so a direct browser fetch is
+ * blocked and every data load fails even though the dashboard is Connected.
+ * The proxy (functions/api/xert) forwards server-side. A 404 from the proxy
+ * means the proxy is absent here, so we retry direct.
+ * @param {string} path - The API path, e.g. "/oauth/v2/user".
+ * @param {string} method - The HTTP method.
+ * @param {Object} headers - The request headers.
+ * @param {string|null} body - The request body.
+ * @returns {Promise<Response>} The response.
+ */
+async function apiRequest(path, method, headers, body){
+  var proxyUrl = "/api/xert" + path.replace(/^\/oauth/, "");
+  var directUrl = XERT_BASE + path;
+  var init = {method: method, headers: headers, body: body || null};
+  try {
+    var r = await fetch(proxyUrl, init);
+    if (r.status !== 404) return r;
+  } catch (e) {
+    // Proxy unreachable — fall through to the direct fetch.
+  }
+  return fetch(directUrl, init);
+}
 /** Calls one Xert /oauth/v2/ endpoint with the Bearer token. Refreshes an expiring token first, retries once after a 401 with a fresh token, waits out 429 rate limits (Retry-After), and throws a plain-words error otherwise.
  * @param {string} path - The API path, e.g. "/oauth/v2/user".
  * @param {Object} [opts] - { method, body (JSON string), form (url-encoded body) }.
@@ -813,16 +837,12 @@ async function xertFetch(path, opts){
   var headers = {"Authorization": "Bearer " + t.access, "Accept": "application/json"};
   if (opts.body && !opts.form) headers["Content-Type"] = "application/json";
   if (opts.form) headers["Content-Type"] = "application/x-www-form-urlencoded";
-  var r = await fetch(XERT_BASE + path, {
-    method: opts.method || "GET",
-    headers: headers,
-    body: opts.body || null
-  });
+  var r = await apiRequest(path, opts.method || "GET", headers, opts.body || null);
   if (r.status === 401){
     try {
       await refreshAccess();
       headers["Authorization"] = "Bearer " + tokens().access;
-      r = await fetch(XERT_BASE + path, {method: opts.method || "GET", headers: headers, body: opts.body || null});
+      r = await apiRequest(path, opts.method || "GET", headers, opts.body || null);
     } catch(e){
       clearTokens(); setConnUI();
       throw new Error("Your Xert session expired. Please connect again.");
