@@ -1,0 +1,11 @@
+# Cloudflare Pages custom response headers.
+#
+# The Xert OAuth redirect lands on /callback, an extensionless file holding
+# the dashboard's HTML. Pages serves extensionless files as
+# application/octet-stream (with `x-content-type-options: nosniff`), so
+# browsers treat /callback as a download instead of rendering it — the
+# sign-in can never complete. Force it to HTML so the callback page runs.
+#
+# See `redirectUri()` in index.html and the `callback` file.
+/callback
+  Content-Type: text/html; charset=utf-8
