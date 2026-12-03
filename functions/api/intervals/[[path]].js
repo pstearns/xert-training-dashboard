@@ -4,7 +4,11 @@
  * Serves the Xert Training Dashboard at `GET /api/intervals/*` on the same
  * origin. It holds the Intervals.icu API key as a Worker secret
  * (`INTERVALS_ICU_API_KEY`, set with `wrangler pages secret put`) and adds the
- * Authorization header server-side, so the key never enters the browser.
+ * Authorization header server-side. A key the rider entered in Settings is
+ * sent in the `X-Intervals-Key` header and is preferred over the secret —
+ * the Wahoo token works the same way, so the rider can keep the key in
+ * their browser instead of as a Worker secret. Either way the key is never
+ * logged, never returned, and never appears in an error.
  *
  * This is for one person's private deployment (Peter's own instance, behind
  * Cloudflare Access). It is deliberately NOT an open proxy:
@@ -49,14 +53,18 @@ export async function onRequest(context) {
     return json({ error: "not_found", message: "That Intervals.icu path is not available through this proxy." }, 404);
   }
 
-  const apiKey = env.INTERVALS_ICU_API_KEY;
+  // A key the rider entered in Settings is sent in the X-Intervals-Key
+  // header and is preferred; otherwise the Worker secret is used. Neither
+  // is ever logged or returned.
+  const headerKey = request.headers.get("X-Intervals-Key");
+  const apiKey = headerKey || env.INTERVALS_ICU_API_KEY;
   if (!apiKey) {
     return json(
       {
         error: "secret_not_set",
         message:
-          "The Intervals.icu proxy is running but its API key secret is not set. " +
-          "Set it with: wrangler pages secret put INTERVALS_ICU_API_KEY",
+          "The Intervals.icu proxy is running but no API key is set. " +
+          "Enter the key in Settings, or set it with: wrangler pages secret put INTERVALS_ICU_API_KEY",
       },
       503
     );

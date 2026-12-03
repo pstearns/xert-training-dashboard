@@ -86,17 +86,17 @@ p{margin:0 0 10px}
   margin-bottom:20px;
 }
 .topbar .brand{font-size:22px;font-weight:700;letter-spacing:-.02em}
-/* Finch mark: a quiet attribution, not a logo. A small bird glyph in the
-   ink colour and "by Finch" in muted type, next to the dashboard name.
-   It stays small in both themes and never competes with the content. */
-.finch-mark{
-  display:inline-flex;align-items:center;gap:5px;vertical-align:middle;
-  margin-left:10px;font-size:12px;font-weight:500;color:var(--muted);
-  letter-spacing:.01em;white-space:nowrap;
-}
-.finch-mark svg{width:17px;height:17px;color:var(--ink-soft);flex:none}
 .topbar .sub{font-size:13px;color:var(--muted)}
 .topbar .spacer{flex:1}
+/* Main nav: two quiet text tabs under the header. The active tab is ink
+   with a teal underline; the inactive tab stays muted. */
+.mainnav{display:flex;gap:4px;margin:0 0 16px;border-bottom:1px solid var(--line)}
+.mainnav a{
+  font-size:14px;font-weight:600;color:var(--muted);text-decoration:none;
+  padding:8px 12px;border-bottom:2px solid transparent;margin-bottom:-1px;
+}
+.mainnav a:hover{color:var(--ink)}
+.mainnav a.active{color:var(--ink);border-bottom-color:var(--accent)}
 .chip{
   display:inline-flex;align-items:center;gap:6px;
   border:1px solid var(--line-strong);border-radius:999px;
@@ -144,12 +144,18 @@ p{margin:0 0 10px}
 .kv{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--line);font-size:14.5px}
 .kv:last-child{border-bottom:0}
 .kv b{font-weight:600;padding-right:6px}
-.rings{display:flex;gap:18px;flex-wrap:wrap;justify-content:space-around}
-.ring{text-align:center;min-width:110px}
-.ring svg{display:block;margin:0 auto}
-.ring .rv{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:19px;font-weight:600}
-.ring .rl{font-size:12.5px;color:var(--muted)}
-.ring .rp{font-size:12px;color:var(--muted)}
+/* Buckets triangle: one combined graphic for Today (top, centred), This
+   week (bottom-left) and This month (bottom-right). Each period shows its
+   own stacked rings, a label and a total. One shared legend below. */
+.buckets-tri{display:grid;grid-template-columns:1fr 1fr;gap:16px 24px;justify-items:center}
+.buckets-tri .bp-today{grid-column:1 / -1}
+.bp{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
+.bp svg{display:block}
+.bp-label{font-weight:600;font-size:14px}
+.bp-total{font-size:13px;color:var(--muted)}
+.bp-empty{font-size:13px;color:var(--muted);margin:0;max-width:220px}
+.buckets-legend{justify-content:center}
+.buckets-legend .sw{border-radius:50%}
 .bar{height:8px;background:var(--track);border-radius:99px;overflow:hidden}
 .bar>i{display:block;height:100%;border-radius:99px}
 .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--ink-soft);margin-top:8px}
@@ -228,7 +234,7 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:18px 0}
 
   <header class="topbar">
     <div>
-      <div class="brand">Xert Training Dashboard <span class="finch-mark" title="Built with Finch"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><ellipse cx="11.5" cy="14.5" rx="6" ry="4.8" transform="rotate(-18 11.5 14.5)"/><circle cx="16.5" cy="8.5" r="3.4"/><path d="M19.5 7.2 L22.5 9 L19.5 10.6 Z"/><path d="M7 16.5 L2.5 21 L5.5 21.5 L9 18 Z"/></svg>by Finch</span></div>
+      <div class="brand">Xert Training Dashboard</div>
       <div class="sub">Prescribed · Done · Where you are</div>
     </div>
     <div class="spacer"></div>
@@ -238,22 +244,23 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:18px 0}
     <button class="btn ghost small hidden" id="disconnectBtn">Disconnect</button>
   </header>
 
+  <nav class="mainnav" aria-label="Main">
+    <a href="#dashboard" id="navDashboard" class="active">Dashboard</a>
+    <a href="#settings" id="navSettings">Settings</a>
+  </nav>
+
+  <!-- Dashboard view -->
+  <div id="view-dashboard">
   <!-- Empty / connect state -->
   <section id="emptyState" class="card">
     <h2>Your training, in one place</h2>
-    <p class="lede">Connect Xert and see what was prescribed, what you&rsquo;ve done, and where you are &mdash; weekly and monthly buckets, today&rsquo;s ride, your program in plain words, and an HRV watch. Nothing changes in Xert without your say-so.</p>
+    <p class="lede">Connect Xert to see your training.</p>
     <div class="btnrow">
       <button class="btn" id="connectBtn2">Connect to Xert</button>
       <button class="btn ghost" id="howBtn">How this connects</button>
     </div>
     <div id="howBox" class="notice hidden">
-      <b>How it connects.</b> This is a local web page. It signs you in to Xert with your own My App
-      (Client ID <span class="mono">xa_dad0ba2727f34acd78b0a5ae00f1b663</span>) using OAuth with PKCE &mdash; no secret, no password stored here.
-      Xert sends your browser back to this page with a one-time code, which is exchanged for a token kept only in this browser.
-      The app asks for read access to your training, workouts, activities and calendar, plus write access so it can propose
-      plan changes, replace a workout, or send a workout to Garmin / Wahoo / Zwift &mdash; always with a preview and your confirmation first.
-      If sign-in fails with <span class="mono">invalid_scope</span>, open Xert &rarr; Integrations &rarr; My App &rarr; My App Info and choose the
-      fuller &ldquo;What it may do&rdquo; preset, so the app may use <span class="mono">plan:write</span> and <span class="mono">devices:write</span>.
+      <b>How it connects.</b> Signs you in to Xert with your own My App (OAuth + PKCE). Tokens stay in this browser. Nothing changes without your approval. If sign-in fails with <span class="mono">invalid_scope</span>, pick the fuller &ldquo;What it may do&rdquo; preset in Xert &rarr; Integrations &rarr; My App &rarr; My App Info.
     </div>
     <div id="authError" class="notice bad hidden"></div>
   </section>
@@ -272,7 +279,6 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:18px 0}
           <div class="stat"><div class="num" id="todayFresh">—</div><div class="lbl">Freshness</div></div>
           <div class="stat"><div class="num" id="todayStars">—</div><div class="lbl">Training status</div></div>
         </div>
-        <div id="todayRings" class="rings" style="margin-top:6px"></div>
         <hr class="sep">
         <div id="wotdBox"></div>
         <hr class="sep">
@@ -280,13 +286,13 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:18px 0}
         <div id="wahooMatch"></div>
         <div id="wahooAlts" class="small" style="margin-top:6px"></div>
         <hr class="sep">
-        <h3>Xert&rsquo;s suggestions for today</h3>
+        <h3>Xert&rsquo;s suggestions</h3>
         <div id="suggestionsBox" class="small">Loading&hellip;</div>
         <hr class="sep">
         <div class="btnrow">
-          <button class="btn ghost small" id="overrideTargetsBtn">Change today&rsquo;s targets</button>
-          <button class="btn ghost small" id="replaceWorkoutBtn">Replace today&rsquo;s workout</button>
-          <button class="btn ghost small" id="sendWorkoutBtn">Send workout to Garmin / Wahoo / Zwift</button>
+          <button class="btn ghost small" id="overrideTargetsBtn">Change targets</button>
+          <button class="btn ghost small" id="replaceWorkoutBtn">Replace workout</button>
+          <button class="btn ghost small" id="sendWorkoutBtn">Send workout</button>
         </div>
       </section>
 
@@ -303,31 +309,29 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:18px 0}
       </section>
     </div>
 
-    <div class="grid two" style="margin-top:16px">
-      <section class="card">
-        <h2>This week&rsquo;s buckets</h2>
-        <p class="lede" id="weekRange"></p>
-        <div id="weekRings" class="rings"></div>
-        <div id="weekTotals" style="margin-top:12px"></div>
-        <p id="weekRead" style="margin-top:12px"></p>
-      </section>
-      <section class="card">
-        <h2>This month&rsquo;s buckets</h2>
-        <p class="lede" id="monthRange"></p>
-        <div id="monthRings" class="rings"></div>
-        <div id="monthTotals" style="margin-top:12px"></div>
-        <p id="monthRead" style="margin-top:12px"></p>
-      </section>
-    </div>
+    <section class="card" style="margin-top:16px">
+      <h2>Buckets</h2>
+      <p class="lede">Low, High and Peak XSS — today, this week, this month.</p>
+      <div id="bucketsTri" class="buckets-tri"></div>
+      <div class="legend buckets-legend" style="margin-top:12px">
+        <span><span class="sw" style="background:var(--low)"></span>Low</span>
+        <span><span class="sw" style="background:var(--high)"></span>High</span>
+        <span><span class="sw" style="background:var(--peak)"></span>Peak</span>
+      </div>
+      <div style="margin-top:12px">
+        <p class="small" id="weekReadLine" style="margin:0 0 6px"></p>
+        <p class="small" id="monthReadLine" style="margin:0"></p>
+      </div>
+    </section>
 
     <div class="grid two" style="margin-top:16px">
       <section class="card">
         <h2>Fitness &amp; form</h2>
-        <p class="lede">Threshold power and training load, last 12 weeks.</p>
+        <p class="lede">Threshold power and weekly XSS, last 12 weeks.</p>
         <div id="fitnessChart"></div>
         <div class="legend">
           <span><span class="sw" style="background:var(--accent)"></span>Threshold power (W)</span>
-          <span><span class="sw" style="background:var(--high)"></span>Training load (XSS / week)</span>
+          <span><span class="sw" style="background:var(--high)"></span>Weekly XSS</span>
         </div>
         <p class="small" id="fitnessRead" style="margin-top:10px"></p>
       </section>
@@ -345,73 +349,77 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:18px 0}
     <div class="grid two" style="margin-top:16px">
       <section class="card" id="hrvCard">
         <h2>HRV watch</h2>
-        <p class="lede">Overnight HRV, resting heart rate and sleep, from Intervals.icu. Green: train as planned. Yellow: ease off. Red: rest, or a short easy spin.</p>
-        <div id="hrvBody"><p class="small">Add your Intervals.icu athlete ID and API key in Settings below to turn the HRV watch on.</p></div>
+        <p class="lede">Overnight HRV, resting HR and sleep. Green: train. Yellow: ease off. Red: rest.</p>
+        <div id="hrvBody"><p class="small">Add Intervals.icu in Settings to turn this on.</p></div>
         <div id="hrvPropose" style="margin-top:12px"></div>
       </section>
       <section class="card">
         <h2>Your program, in plain English</h2>
-        <p class="lede">What you&rsquo;re training for, how it&rsquo;s going, and what&rsquo;s next &mdash; no jargon.</p>
+        <p class="lede">Your training, in plain words.</p>
         <div id="programPlain"><p class="small">Loading&hellip;</p></div>
       </section>
     </div>
 
     <section class="card" style="margin-top:16px">
       <h2>Program optimizer &mdash; which race program gets you furthest?</h2>
-      <p class="lede">One program per race, previewed with Forecast AI. It picks the one that improves everything &mdash; not just one race &mdash; and says whether it&rsquo;s actually achievable. Previews only; nothing is created until you say so.</p>
-      <div id="optimizerBox"><p class="small">Run it when you&rsquo;re ready &mdash; it previews a plan for each of your races, which takes a few seconds.</p></div>
+      <p class="lede">One program per race, previewed. Nothing is created until you approve.</p>
+      <div id="optimizerBox"><p class="small">Previews a plan for each race. Takes a few seconds.</p></div>
       <div class="btnrow" style="margin-top:10px">
         <button class="btn" id="runOptimizerBtn">Compare the programs</button>
-        <button class="btn ghost" id="applyPlanBtn" disabled>Use the recommended program</button>
+        <button class="btn ghost" id="applyPlanBtn" disabled>Use recommended program</button>
       </div>
       <p class="small" id="optimizerNote" style="margin-top:8px"></p>
     </section>
+  </main>
+  </div>
 
-    <section class="card" style="margin-top:16px">
+  <!-- Settings view -->
+  <div id="view-settings" class="hidden">
+    <section class="card">
       <h2>Settings</h2>
       <p class="lede" id="settingsLede">Intervals.icu and your Wahoo ride list live only in this browser. Nothing here is sent anywhere except to Xert and Intervals.icu when you load data.</p>
       <div class="fieldrow">
         <div>
-          <label for="icuId">Intervals.icu athlete ID</label>
+          <label for="icuId">Athlete ID</label>
           <input type="text" id="icuId" placeholder="e.g. i123456" autocomplete="off">
-          <label for="icuKey">Intervals.icu API key</label>
+          <label for="icuKey">API key</label>
           <input type="password" id="icuKey" placeholder="API key from your Intervals.icu account page" autocomplete="off">
           <div class="btnrow" style="margin-top:10px">
-            <button class="btn ghost small" id="saveIcuBtn">Save Intervals.icu details</button>
+            <button class="btn ghost small" id="saveIcuBtn">Save</button>
             <button class="btn ghost small" id="clearIcuBtn">Clear</button>
           </div>
           <p class="small" id="icuStatus" style="margin-top:8px"></p>
         </div>
         <div>
           <h3 style="margin-top:0">Connect Wahoo (SYSTM)</h3>
-          <p class="small">Pull your SYSTM workout library straight from Wahoo, so the dashboard can match each day&rsquo;s prescription to a ride you haven&rsquo;t done. This uses SYSTM&rsquo;s own API through a Cloudflare Worker — your SYSTM login and token stay in this browser. The official Wahoo API doesn&rsquo;t expose the workout library, so this is the only way to pull it.</p>
+          <p class="small">Pull your SYSTM library so the dashboard can match each day&rsquo;s ride. Your login and token stay in this browser.</p>
           <label for="wahooEmail">SYSTM email</label>
           <input type="text" id="wahooEmail" placeholder="you@example.com" autocomplete="off">
           <label for="wahooPass">SYSTM password</label>
           <input type="password" id="wahooPass" placeholder="Your SYSTM password" autocomplete="off">
           <div class="btnrow" style="margin-top:10px">
-            <button class="btn ghost small" id="connectWahooBtn">Connect with SYSTM login</button>
+            <button class="btn ghost small" id="connectWahooBtn">Connect</button>
           </div>
-          <label for="wahooToken">Or paste a SYSTM token</label>
+          <label for="wahooToken">Or paste a token</label>
           <input type="text" id="wahooToken" placeholder="Paste a SYSTM token" autocomplete="off">
           <div class="btnrow" style="margin-top:10px">
             <button class="btn ghost small" id="saveWahooTokenBtn">Save token</button>
-            <button class="btn ghost small" id="refreshWahooBtn">Refresh library from SYSTM</button>
+            <button class="btn ghost small" id="refreshWahooBtn">Refresh library</button>
           </div>
           <p class="small" id="wahooConnStatus" style="margin-top:8px"></p>
           <hr class="sep">
-          <label for="wahooList">Your Wahoo / SYSTM rides</label>
+          <label for="wahooList">Your rides</label>
           <textarea id="wahooList" placeholder="One ride per line: Name | 60 min | threshold&#10;Example:&#10;The Chores | 58 min | threshold&#10;Long Scream | 64 min | endurance&#10;Nine Hammers | 59 min | VO2"></textarea>
-          <p class="small">Paste just the short list that matters &mdash; the rides in your current SYSTM plan calendar plus favourites you actually ride. One line per ride: name, duration, focus. This is the pool the dashboard picks an <i>undone</i> ride from for each day&rsquo;s prescription. Don&rsquo;t paste the whole ~352-workout catalogue; there&rsquo;s no bulk export for it. If you connected SYSTM above, the library refresh fills this in for you — this box stays as a fallback for rides the API doesn&rsquo;t return.</p>
+          <p class="small">One ride per line: name, duration, focus. Short list only — your plan calendar and favourites. The refresh fills this in; this box is a fallback.</p>
           <div class="btnrow" style="margin-top:6px">
-            <button class="btn ghost small" id="saveWahooBtn">Save Wahoo list</button>
+            <button class="btn ghost small" id="saveWahooBtn">Save list</button>
             <span class="small" id="wahooCount"></span>
           </div>
         </div>
       </div>
       <hr class="sep">
       <h3>Your races</h3>
-      <p class="small">The races the optimizer compares programs for. Add the races you&rsquo;re training towards &mdash; name, date, event type, terrain and how long the race takes. Stored in your browser (and synced to Cloudflare KV on a deployment that has it), never in the app&rsquo;s code or repo.</p>
+      <p class="small">Races the optimizer compares. Add yours below.</p>
       <div id="racesList"></div>
       <div class="fieldrow">
         <div>
@@ -443,7 +451,7 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:18px 0}
       </div>
       <div class="fieldrow">
         <div>
-          <label for="raceDuration">Duration (minutes)</label>
+          <label for="raceDuration">Duration (min)</label>
           <input type="number" id="raceDuration" placeholder="e.g. 600" min="1">
         </div>
         <div>
@@ -462,11 +470,11 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:18px 0}
         <span class="small" id="lastUpdated"></span>
       </div>
     </section>
-  </main>
+  </div>
 
   <footer>
-    Built for one rider&rsquo;s own Xert data. Tokens stay in this browser. Every change to your Xert plan, workouts or targets is previewed and confirmed by you first &mdash; nothing is auto-adjusted.
-    <br>XSS = Xert Strain Score (Low = endurance, High = around threshold, Peak = short hard efforts). MPA = Maximal Power Available. TP = Threshold Power. HIE = High Intensity Energy.
+    Tokens stay in this browser. Nothing changes without your approval.
+    <br>XSS = Xert Strain Score &middot; TP = Threshold Power &middot; HIE = High Intensity Energy &middot; MPA = Maximal Power Available.
   </footer>
 </div>
 
@@ -509,8 +517,9 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:18px 0}
 
    Intervals.icu: two modes, both read-only (wellness + activities).
    - Proxy mode: the app is deployed on Cloudflare and a same-origin Worker
-     (functions/api/intervals) holds the API key as a secret; the browser
-     never sees the key. Detected automatically at startup.
+     (functions/api/intervals) holds the API key as a secret. The browser
+     can also send its own key from Settings (X-Intervals-Key header), which
+     the proxy prefers over the secret. Detected automatically at startup.
    - Direct mode: the browser calls Intervals.icu with Basic auth using the
      athlete ID + API key the rider entered in Settings. This is the default,
      so the public repo works out of the box with no deployment.
@@ -518,12 +527,14 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:18px 0}
    Security model
    --------------
    There is no backend and no server that stores user data. Tokens, the
-   Intervals.icu key (direct mode only) and the Wahoo list live only in the
-   rider's own browser. The Xert Client ID is a public client ID — it can
-   only connect this rider's own Xert account. Every change (creating or
-   adapting a plan, replacing a workout, overriding today's targets, sending
-   a workout to Garmin / Wahoo / Zwift) runs a preview first and asks the
-   rider to confirm; nothing is ever auto-adjusted.
+   Intervals.icu key and the Wahoo list live in the rider's own browser
+   (the Intervals.icu key and the Wahoo token are also synced to the
+   rider's own Cloudflare KV when the settings store is enabled). The Xert
+   Client ID is a public client ID — it can only connect this rider's own
+   Xert account. Every change (creating or adapting a plan, replacing a
+   workout, overriding today's targets, sending a workout to Garmin / Wahoo /
+   Zwift) runs a preview first and asks the rider to confirm; nothing is
+   ever auto-adjusted.
 
    Conventions
    -----------
@@ -1023,8 +1034,9 @@ var xertPost = function(path, body){
    Two modes, both read-only (wellness + activities):
    - "proxy": the app is deployed on Cloudflare and a same-origin Worker
      (functions/api/intervals) holds the API key as a secret. The browser
-     calls /api/intervals/... and never sees the key. Only the athlete ID
-     is needed from Settings.
+     calls /api/intervals/... and only the athlete ID is needed from
+     Settings — but a key entered in Settings is sent along
+     (X-Intervals-Key) and the proxy prefers it over the secret.
    - "direct": the browser calls Intervals.icu itself with Basic auth, using
      the athlete ID + API key the rider entered in Settings. This is the
      default, so the public repo works out of the box with no deployment.
@@ -1066,24 +1078,29 @@ async function detectIcuProxy(){
   icuMode = "direct";
   return false;
 }
-/** Calls one Intervals.icu API path (e.g. "/athlete/{id}/wellness?oldest=…"). In proxy mode the request goes to the same-origin Worker, which adds the Authorization header server-side from its secret. In direct mode the browser calls Intervals.icu with Basic auth from the rider's Settings key.
+/** Calls one Intervals.icu API path (e.g. "/athlete/{id}/wellness?oldest=…"). In proxy mode the request goes to the same-origin Worker, which adds the Authorization header server-side from its secret — or from a key the rider entered in Settings, which is sent in the X-Intervals-Key header and preferred. In direct mode the browser calls Intervals.icu with Basic auth from the rider's Settings key.
  * @param {string} path - The API path, including any query string.
  * @returns {Promise<Object>} The parsed JSON response.
  */
 async function icuFetch(path){
   if (icuMode === "proxy"){
-    var r = await fetch(ICU_PROXY_PATH + path, {headers: {"Accept": "application/json"}});
+    /* A key stored in Settings is sent to the proxy to override the
+       Worker's secret key. Otherwise the Worker uses its own secret. */
+    var headers = {"Accept": "application/json"};
+    var storedKey = icuCreds().key;
+    if (storedKey) headers["X-Intervals-Key"] = storedKey;
+    var r = await fetch(ICU_PROXY_PATH + path, {headers: headers});
     if (r.status === 503){
       var j503 = null;
       try { j503 = await r.json(); } catch(e){}
-      throw new Error((j503 && j503.message) || "The Intervals.icu proxy is up but its API key secret isn’t set yet. Set the INTERVALS_ICU_API_KEY secret on the Cloudflare Worker (see README), then refresh.");
+      throw new Error((j503 && j503.message) || "The Intervals.icu proxy is up but no API key is set. Enter the key in Settings, or set the INTERVALS_ICU_API_KEY secret on the Cloudflare Worker (see README), then refresh.");
     }
-    if (r.status === 401) throw new Error("Intervals.icu refused the proxy’s API key. Check the INTERVALS_ICU_API_KEY secret on the Cloudflare Worker.");
+    if (r.status === 401) throw new Error("Intervals.icu refused the API key. Check the key in Settings or the INTERVALS_ICU_API_KEY secret on the Cloudflare Worker.");
     if (!r.ok) throw new Error("Intervals.icu (via proxy) returned HTTP " + r.status + ".");
     return r.json();
   }
   var c = icuCreds();
-  if (!c.id || !c.key) throw new Error("Add your Intervals.icu athlete ID and API key in Settings to turn this on.");
+  if (!c.id || !c.key) throw new Error("Add Intervals.icu in Settings to turn this on.");
   var r2 = await fetch(ICU_BASE + path, {
     headers: {"Authorization": "Basic " + btoa("API_KEY:" + c.key), "Accept": "application/json"}
   });
@@ -1436,45 +1453,46 @@ function isWalk(a){
 }
 
 /* ---------------- SVG helpers ---------------- */
-/** Returns an SVG progress ring (a circle filled to the given fraction). Used for the bucket and target rings.
- * @param {number} size - The ring diameter in pixels.
- * @param {number} frac - The fill fraction, 0 to 1.
- * @param {string} color - The ring colour.
- * @param {string} label - The accessible label.
+/** Returns the SVG for one set of stacked (concentric) bucket rings, like
+ * Apple Watch Activity rings: Low is the outermost ring, High the middle,
+ * Peak the innermost, all sharing one centre that shows the total XSS done.
+ * The legend is separate — one shared legend per graphic, not one per
+ * ring set — so this returns only the SVG.
+ * @param {Array<{label: string, actual: number, planned: number, color: string}>} buckets - Low, High, Peak, in that order.
+ * @param {number} total - The total XSS done, shown in the centre.
+ * @param {number} [size=120] - The ring diameter in pixels.
  * @returns {string} SVG markup.
  */
-function ringSVG(size, frac, color, label){
-  var r = (size - 12) / 2, c = 2 * Math.PI * r;
-  var f = Math.max(0, Math.min(1, frac || 0));
-  var off = c * (1 - f);
-  return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + ' ' + size + '" role="img" aria-label="' + esc(label) + '">'
-    + '<circle cx="' + size/2 + '" cy="' + size/2 + '" r="' + r + '" fill="none" stroke="' + cssVar("--track") + '" stroke-width="9"/>'
-    + '<circle cx="' + size/2 + '" cy="' + size/2 + '" r="' + r + '" fill="none" stroke="' + color + '" stroke-width="9" stroke-linecap="round"'
-    + ' stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + off.toFixed(1) + '" transform="rotate(-90 ' + size/2 + ' ' + size/2 + ')"/></svg>';
+function stackedRingsSVG(buckets, total, size){
+  size = size || 120;
+  var cx = size / 2, cy = size / 2, stroke = 9, gap = 4;
+  var rOuter = cx - stroke / 2 - 2;
+  var rMid = rOuter - stroke - gap;
+  var rInner = rMid - stroke - gap;
+  var radii = [rOuter, rMid, rInner];
+  var s = '<svg width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + ' ' + size + '" role="img" aria-label="Buckets: ' + esc(buckets.map(function(b){ return b.label + " " + fmtXss(b.actual) + " of " + fmtXss(b.planned); }).join(", ")) + '">';
+  buckets.forEach(function(b, i){
+    var r = radii[i], c = 2 * Math.PI * r;
+    var frac = b.planned > 0 ? Math.max(0, Math.min(1, b.actual / b.planned)) : 0;
+    var off = c * (1 - frac);
+    s += '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="none" stroke="' + cssVar("--track") + '" stroke-width="' + stroke + '"/>';
+    s += '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="none" stroke="' + b.color + '" stroke-width="' + stroke + '" stroke-linecap="round" stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + off.toFixed(1) + '" transform="rotate(-90 ' + cx + ' ' + cy + ')"/>';
+  });
+  var fs = total >= 1000 ? 13 : 16;
+  s += '<text x="' + cx + '" y="' + (cy - 1) + '" font-size="' + fs + '" font-weight="600" fill="' + cssVar("--ink") + '" text-anchor="middle" font-family="IBM Plex Mono, monospace">' + fmtXss(total) + '</text>';
+  s += '<text x="' + cx + '" y="' + (cy + 14) + '" font-size="9" fill="' + cssVar("--muted") + '" text-anchor="middle">XSS</text>';
+  s += '</svg>';
+  return s;
 }
-/** Returns the HTML for one bucket ring: the ring, the actual XSS, the percentage of planned, and the planned value.
- * @param {string} label - The bucket name ("Low", "High", "Peak").
- * @param {number} actual - The XSS actually done.
- * @param {number} planned - The XSS prescribed.
- * @param {string} color - The ring colour.
- * @returns {string} HTML markup.
- */
-function ringBlock(label, actual, planned, color){
-  var frac = planned > 0 ? actual / planned : 0;
-  var pct = planned > 0 ? Math.round(frac * 100) : 0;
-  return '<div class="ring">' + ringSVG(104, frac, color, label + " " + pct + "%")
-    + '<div class="rv">' + fmtXss(actual) + '</div>'
-    + '<div class="rl">' + esc(label) + ' · ' + pct + '%</div>'
-    + '<div class="rp">of ' + fmtXss(planned) + ' planned</div></div>';
-}
-/** Returns an SVG chart of threshold power (line) and weekly training load (bars) for the given points.
+/** Returns an SVG chart of threshold power (line) and weekly XSS (line) for the given points.
  * @param {Array<{x: string, tp: number|null, load: number}>} points - One point per week.
  * @param {number} [w=640] - Chart width.
  * @param {number} [h=180] - Chart height.
  * @returns {string} SVG markup.
  */
 function lineChart(points, w, h){
-  /* points: [{x: label, tp: number|null, load: number}] — draws TP line + load bars. */
+  /* points: [{x: label, tp: number|null, load: number}] — draws two lines:
+     threshold power (left watts axis) and weekly XSS (right XSS axis). */
   w = w || 640; h = h || 220;
   var pad = {l: 44, r: 36, t: 10, b: 22};
   var tpVals = points.map(function(p){ return p.tp; }).filter(function(v){ return v != null; });
@@ -1488,10 +1506,17 @@ function lineChart(points, w, h){
   function Yload(v){ return pad.t + (h - pad.t - pad.b) * (1 - v / loadMax); }
   var s = '<svg viewBox="0 0 ' + w + ' ' + h + '" style="width:100%;height:auto" role="img" aria-label="Fitness and form chart">';
   s += '<line x1="' + pad.l + '" y1="' + (h - pad.b) + '" x2="' + (w - pad.r) + '" y2="' + (h - pad.b) + '" stroke="' + cssVar("--line") + '"/>';
+  /* Weekly XSS: a line with a dot at each week (right-hand XSS axis).
+     A single point is just a dot, not a line. */
+  if (points.length > 1){
+    var ld = "";
+    points.forEach(function(p, i){
+      ld += (ld ? " L" : "M") + X(i).toFixed(1) + " " + Yload(p.load || 0).toFixed(1);
+    });
+    s += '<path d="' + ld + '" fill="none" stroke="' + cssVar("--high") + '" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
+  }
   points.forEach(function(p, i){
-    var bw = Math.max(4, (w - pad.l - pad.r) / Math.max(points.length, 1) * 0.5);
-    var y = Yload(p.load || 0);
-    s += '<rect x="' + (X(i) - bw/2).toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(0, (h - pad.b - y)).toFixed(1) + '" fill="' + cssVar("--high") + '" rx="2"/>';
+    s += '<circle cx="' + X(i).toFixed(1) + '" cy="' + Yload(p.load || 0).toFixed(1) + '" r="3" fill="' + cssVar("--high") + '"/>';
   });
   /* Threshold power: a line when there are two or more points. A single point is
      shown as a dot with its value labelled, not as a one-point "line". */
@@ -1515,10 +1540,10 @@ function lineChart(points, w, h){
   points.forEach(function(p, i){
     if (i % 2 === 0) s += '<text x="' + X(i).toFixed(1) + '" y="' + (h - 6) + '" font-size="11" fill="' + cssVar("--muted") + '" text-anchor="middle" font-family="IBM Plex Mono, monospace">' + esc(p.x) + '</text>';
   });
-  /* TP axis labels, right-aligned against the axis and clear of the first bar. */
+  /* TP axis labels, right-aligned against the axis. */
   s += '<text x="' + (pad.l - 14) + '" y="' + (pad.t + 8) + '" font-size="10" fill="' + cssVar("--muted") + '" text-anchor="end" font-family="IBM Plex Mono, monospace">' + Math.round(tpMax) + 'W</text>';
   s += '<text x="' + (pad.l - 14) + '" y="' + (h - pad.b) + '" font-size="10" fill="' + cssVar("--muted") + '" text-anchor="end" font-family="IBM Plex Mono, monospace">' + Math.round(tpMin) + 'W</text>';
-  /* Right-hand XSS axis, so the bar heights read against a scale. */
+  /* Right-hand XSS axis, so the XSS line reads against a scale. */
   var xssTicks = [0, Math.round(loadMax / 2), Math.round(loadMax)];
   var seen = {};
   xssTicks.forEach(function(v){
@@ -1582,14 +1607,8 @@ function renderToday(){
   $("todayFresh").textContent = u.freshness || (info && info.freshness) || "—";
   var stars = u.training_status || (info && info.training_status);
   $("todayStars").textContent = (stars != null) ? ("★".repeat(Math.round(stars)) + "☆".repeat(Math.max(0, 5 - Math.round(stars)))) : "—";
-  if (tx){
-    $("todayRings").innerHTML =
-      ringBlock("Low", done ? (done.low || 0) : 0, tx.low || 0, cssVar("--low")) +
-      ringBlock("High", done ? (done.high || 0) : 0, tx.high || 0, cssVar("--high")) +
-      ringBlock("Peak", done ? (done.peak || 0) : 0, tx.peak || 0, cssVar("--peak"));
-  } else {
-    $("todayRings").innerHTML = '<p class="small">No XSS target from Xert for today yet.</p>';
-  }
+  /* The Today rings live in the combined Buckets graphic (renderBuckets),
+     so this card keeps only the workout, Wahoo match and suggestions. */
   var w = $("wotdBox");
   if (wotd){
     w.innerHTML = '<div class="kv"><span>Workout of the day</span><b>' + esc(wotd.name || wotd.workout_name || "—") + '</b></div>'
@@ -1597,19 +1616,19 @@ function renderToday(){
       + (wotd.duration ? '<div class="kv"><span>Duration</span><b class="mono">' + Math.round(wotd.duration/60) + ' min</b></div>' : "")
       + (wotd.focus ? '<div class="kv"><span>Focus</span><b>' + esc(wotd.focus) + '</b></div>' : "");
   } else {
-    w.innerHTML = '<p class="small">No workout of the day from Xert — today may be a rest day, or a Magic Buckets day (fill the buckets as you ride).</p>';
+    w.innerHTML = '<p class="small">No workout today — rest day, or a Magic Buckets day.</p>';
   }
   /* Wahoo match */
   var m = matchWahoo(tx, wotd);
   var wm = $("wahooMatch");
   if (!m.list.length){
-    wm.innerHTML = '<p class="small">No Wahoo list yet — paste your SYSTM rides in Settings below and the dashboard will pick one that fits today&rsquo;s prescription, including rides you haven&rsquo;t done.</p>';
+    wm.innerHTML = '<p class="small">No Wahoo list yet — add rides in Settings.</p>';
     $("wahooAlts").textContent = "";
   } else if (m.best){
     var b = m.best;
     wm.innerHTML = '<div class="kv"><span><b>' + esc(b.ride.name) + '</b>' + (b.done ? ' <span class="badge">done before</span>' : ' <span class="badge good">not done yet</span>') + '</span>'
       + '<b class="mono">' + (b.ride.mins ? b.ride.mins + " min" : "—") + (b.ride.focus ? " · " + esc(b.ride.focus) : "") + '</b></div>'
-      + '<p class="small" style="margin-top:6px">Best fit for today&rsquo;s prescription (' + esc(m.want) + ' focus). This is the Wahoo ride to do for today&rsquo;s prescription.</p>'
+      + '<p class="small" style="margin-top:6px">Best fit for today (' + esc(m.want) + ' focus).</p>'
       + '<div class="btnrow"><button class="btn ghost small" id="markWahooDone">' + (b.done ? "Mark as not done" : "Mark as done") + '</button>'
       + '<button class="btn ghost small" id="sendWahooBtn">Send to Wahoo / Garmin / Zwift</button></div>';
     $("wahooAlts").innerHTML = m.list.slice(1, 3).map(function(x){
@@ -1637,38 +1656,53 @@ function renderToday(){
   }
 }
 
-/** Renders the weekly and monthly bucket rings, totals, and the plain-words read of what each mix is building.
+/** Renders the combined Buckets graphic: one triangle of stacked rings for
+ * Today (top, centred), This week (bottom-left) and This month
+ * (bottom-right), each with its label and total. A period with nothing
+ * planned shows a compact line instead of rings. The plain-words read for
+ * the week and month sits below the triangle.
  */
 function renderBuckets(){
   var today = new Date();
   var ws = mondayOf(today), we = addDays(ws, 6);
   var ms = new Date(today.getFullYear(), today.getMonth(), 1);
   var me = new Date(today.getFullYear(), today.getMonth()+1, 0);
-  $("weekRange").textContent = fmtDate(ws) + " – " + fmtDate(we);
-  $("monthRange").textContent = today.toLocaleDateString("en-US", {month:"long", year:"numeric"});
   var acts = DATA.activities || [];
+  var info = DATA.info, t = DATA.targets;
+  var tx = (t && t.daily) || (t && t.target_xss) || (info && info.target_xss) || null;
+  var done = (t && t.completed) || null;
+  var todayDone = done ? (done.low || 0) + (done.high || 0) + (done.peak || 0) : 0;
+  var todayPlanned = tx ? (tx.total || (tx.low || 0) + (tx.high || 0) + (tx.peak || 0)) : 0;
   var weekA = sumXss(acts, ws, we), weekP = plannedXss(DATA.calendar, ws, we);
   var monA = sumXss(acts, ms, me), monP = plannedXss(DATA.calendar, ms, me);
-  /* With nothing planned, three hollow rings read as empty placeholders — a
-     single compact line says the same thing without the empty graphics. */
-  $("weekRings").innerHTML = weekP.total
-    ? ringBlock("Low", weekA.low, weekP.low, cssVar("--low")) +
-      ringBlock("High", weekA.high, weekP.high, cssVar("--high")) +
-      ringBlock("Peak", weekA.peak, weekP.peak, cssVar("--peak"))
-    : '<p class="small" style="margin:0">Nothing planned in the Xert calendar yet.</p>';
-  $("monthRings").innerHTML = monP.total
-    ? ringBlock("Low", monA.low, monP.low, cssVar("--low")) +
-      ringBlock("High", monA.high, monP.high, cssVar("--high")) +
-      ringBlock("Peak", monA.peak, monP.peak, cssVar("--peak"))
-    : '<p class="small" style="margin:0">Nothing planned in the Xert calendar yet.</p>';
-  $("weekTotals").innerHTML =
-    '<div class="kv"><span>Done this week</span><b class="mono">' + fmtXss(weekA.total) + ' XSS · ' + weekA.count + ' rides · ' + Math.round(weekA.minutes) + ' min</b></div>'
-    + '<div class="kv"><span>Prescribed this week</span><b class="mono">' + (weekP.total ? fmtXss(weekP.total) + ' XSS' : 'not set in the Xert calendar') + '</b></div>';
-  $("monthTotals").innerHTML =
-    '<div class="kv"><span>Done this month</span><b class="mono">' + fmtXss(monA.total) + ' XSS · ' + monA.count + ' rides · ' + Math.round(monA.minutes) + ' min</b></div>'
-    + '<div class="kv"><span>Prescribed this month</span><b class="mono">' + (monP.total ? fmtXss(monP.total) + ' XSS' : 'not set in the Xert calendar') + '</b></div>';
-  $("weekRead").textContent = bucketRead(weekA, weekP, "week");
-  $("monthRead").textContent = bucketRead(monA, monP, "month");
+  /* One period of the triangle: rings + label + total, or a compact line
+     when nothing is planned (empty rings read as placeholders). */
+  function period(cls, label, buckets, actualTotal, plannedTotal, totalLine){
+    if (!plannedTotal){
+      return '<div class="bp ' + cls + '"><div class="bp-label">' + esc(label) + '</div><p class="bp-empty">Nothing planned in the Xert calendar yet.</p></div>';
+    }
+    return '<div class="bp ' + cls + '">' + stackedRingsSVG(buckets, actualTotal, 120)
+      + '<div class="bp-label">' + esc(label) + '</div>'
+      + '<div class="bp-total">' + totalLine + '</div></div>';
+  }
+  $("bucketsTri").innerHTML =
+    period("bp-today", "Today", [
+      {label: "Low", actual: done ? (done.low || 0) : 0, planned: tx ? (tx.low || 0) : 0, color: cssVar("--low")},
+      {label: "High", actual: done ? (done.high || 0) : 0, planned: tx ? (tx.high || 0) : 0, color: cssVar("--high")},
+      {label: "Peak", actual: done ? (done.peak || 0) : 0, planned: tx ? (tx.peak || 0) : 0, color: cssVar("--peak")}
+    ], todayDone, todayPlanned, fmtXss(todayDone) + " of " + fmtXss(todayPlanned) + " XSS")
+    + period("", "This week", [
+      {label: "Low", actual: weekA.low, planned: weekP.low, color: cssVar("--low")},
+      {label: "High", actual: weekA.high, planned: weekP.high, color: cssVar("--high")},
+      {label: "Peak", actual: weekA.peak, planned: weekP.peak, color: cssVar("--peak")}
+    ], weekA.total, weekP.total, fmtXss(weekA.total) + " of " + fmtXss(weekP.total) + " XSS · " + weekA.count + " rides")
+    + period("", "This month", [
+      {label: "Low", actual: monA.low, planned: monP.low, color: cssVar("--low")},
+      {label: "High", actual: monA.high, planned: monP.high, color: cssVar("--high")},
+      {label: "Peak", actual: monA.peak, planned: monP.peak, color: cssVar("--peak")}
+    ], monA.total, monP.total, fmtXss(monA.total) + " of " + fmtXss(monP.total) + " XSS · " + monA.count + " rides");
+  $("weekReadLine").textContent = bucketRead(weekA, weekP, "week");
+  $("monthReadLine").textContent = bucketRead(monA, monP, "month");
 }
 /** Writes the plain-words read of a bucket mix: what the Low/High/Peak split is building, and how far through the prescription it is.
  * @param {Object} a - Actual XSS {low, high, peak, total}.
@@ -1841,8 +1875,8 @@ function renderHrv(){
   prop.innerHTML = "";
   if (!icuReady()){
     body.innerHTML = icuMode === "proxy"
-      ? '<p class="small">Add your Intervals.icu athlete ID in Settings below to turn the HRV watch on. The API key is already held securely by your Cloudflare Worker, so this browser never needs it. The watch compares your overnight HRV to your own baseline and tells you when to ease off.</p>'
-      : '<p class="small">Add your Intervals.icu athlete ID and API key in Settings below to turn the HRV watch on. It compares your overnight HRV to your own baseline and tells you when to ease off.</p>';
+      ? '<p class="small">Add your Intervals.icu athlete ID in Settings. The Worker holds the key.</p>'
+      : '<p class="small">Add your Intervals.icu athlete ID and API key in Settings.</p>';
     return;
   }
   var w = DATA.icuWellness;
@@ -1882,17 +1916,17 @@ function renderHrv(){
     + '<div class="kv"><span>Status</span><b><span class="badge ' + status + '">' + esc(statusText) + '</span></b></div>'
     + '<div class="kv"><span>Resting heart rate (last night)</span><b class="mono">' + esc(rhr) + '</b></div>'
     + '<div class="kv"><span>Sleep (last night)</span><b class="mono">' + esc(sleep) + '</b></div>'
-    + '<p class="small" style="margin-top:8px">The shaded band is your usual HRV range. The red dot is last night.</p>';
+    + '<p class="small" style="margin-top:8px">Shaded band: your usual range. Red dot: last night.</p>';
   if (status !== "good"){
     var msg = status === "bad"
-      ? "Your HRV is well below your usual range, which can mean you’re run down or coming down with something. I’d back off today rather than push through."
-      : "Your HRV is below your usual range. Worth taking today easier than planned.";
+      ? "Your HRV is well below usual. You may be run down. Back off today."
+      : "Your HRV is below usual. Take today easier.";
     prop.innerHTML = '<div class="notice ' + (status === "bad" ? "bad" : "warn") + '"><b>' + esc(statusText) + '.</b> ' + esc(msg)
-      + '<br><br>Here’s how I’d adjust today: swap the planned workout for an easy endurance ride (Low XSS only, about 45 minutes), and leave the rest of the plan alone.'
-      + '<div class="btnrow" style="margin-top:10px"><button class="btn small" id="hrvSwapBtn">Yes, swap today for an easy ride</button>'
-      + '<button class="btn ghost small" id="hrvKeepBtn">No, keep the plan</button></div></div>';
+      + '<br><br>Swap today for an easy endurance ride (Low XSS only, about 45 minutes). Leave the rest alone.'
+      + '<div class="btnrow" style="margin-top:10px"><button class="btn small" id="hrvSwapBtn">Swap for an easy ride</button>'
+      + '<button class="btn ghost small" id="hrvKeepBtn">Keep the plan</button></div></div>';
     $("hrvSwapBtn").onclick = function(){ proposeEasySwap(); };
-    $("hrvKeepBtn").onclick = function(){ prop.innerHTML = '<p class="small">Kept the plan as it is. The HRV watch will check again tomorrow.</p>'; };
+    $("hrvKeepBtn").onclick = function(){ prop.innerHTML = '<p class="small">Plan kept. Checking again tomorrow.</p>'; };
   }
 }
 
@@ -1911,7 +1945,7 @@ function renderProgram(){
     lines.push("You’re on <b>" + esc(nm) + "</b>" + (p.target_date ? " (target " + esc(String(p.target_date).slice(0,10)) + ")" : "") + ".");
     if (p.progress != null) lines.push("You’re " + Math.round(p.progress * 100) + "% through it.");
   } else {
-    lines.push("No Forecast AI plan is active in Xert right now. Your training is following your current targets and the workouts Xert suggests each day.");
+    lines.push("No Forecast AI plan active. Training follows your current targets.");
   }
   if (sig.ftp) lines.push("Threshold power is <b>" + Math.round(sig.ftp) + " W</b>" + (u.freshness ? ", and you’re feeling <b>" + esc(u.freshness) + "</b>" : "") + ".");
   lines.push("This week you’ve done <b>" + fmtXss(weekA.total) + " XSS</b> across " + weekA.count + " rides.");
@@ -1919,7 +1953,7 @@ function renderProgram(){
   if (Array.isArray(br) && br.length){
     var last = br[br.length - 1];
     var d = (last.date || last.start_date || "").slice(0,10);
-    lines.push("Your last breakthrough was " + (d ? "on " + d : "recently") + " — a ride where you went past what your signature said you could do, so it went up.");
+    lines.push("Your last breakthrough was " + (d ? "on " + d : "recently") + ".");
   }
   /* The races come from the rider's own list in Settings (localStorage), never from the repo. */
   var races = getRaces();
@@ -1933,7 +1967,7 @@ function renderProgram(){
       return esc(r.name) + (ds ? " (" + ds + ")" : "");
     });
     var list = bits.length > 1 ? bits.slice(0, -1).join(", ") + " and " + bits[bits.length - 1] : bits[0];
-    lines.push("Next up: " + list + ". Run the optimizer below to see which program gets you furthest.");
+    lines.push("Next up: " + list + ".");
   }
   box.innerHTML = "<p>" + lines.join("</p><p>") + "</p>";
 }
@@ -1973,7 +2007,7 @@ var optimizerResult = null;
 function optimizerForm(){
   var races = getRaces();
   if (!races.length){
-    return '<p class="small">No races added yet. Add your races in Settings below and the optimizer will compare a Forecast AI program for each one.</p>';
+    return '<p class="small">No races yet. Add them in Settings.</p>';
   }
   return races.map(function(r){
     return '<div class="kv"><span><b>' + esc(r.name) + '</b><br><span class="small">' + esc(r.note || "") + '</span></span>'
@@ -1988,7 +2022,7 @@ async function runOptimizer(){
   var box = $("optimizerBox");
   var btn = $("runOptimizerBtn");
   if (!races.length){
-    box.innerHTML = '<p class="small">No races added yet. Add your races in Settings below, then run the optimizer to compare a program for each one.</p>';
+    box.innerHTML = '<p class="small">No races yet. Add them in Settings.</p>';
     return;
   }
   btn.disabled = true;
@@ -2067,9 +2101,9 @@ function renderOptimizer(rows){
       + '</div>';
     $("applyPlanBtn").disabled = false;
     $("applyPlanBtn").onclick = function(){ applyPlan(best); };
-    $("optimizerNote").textContent = "“Use the recommended program” creates that Forecast AI plan in Xert. It will replace your current plan, and it asks you to confirm first.";
+    $("optimizerNote").textContent = "“Use recommended program” creates that plan in Xert. It replaces your current plan. You confirm first.";
   } else {
-    $("optimizerNote").textContent = "None of the previews came back achievable. That usually means the target dates are too soon for the load — try the optimizer again after your fitness builds, or pick a longer build-up.";
+    $("optimizerNote").textContent = "None achievable. The target dates are too soon — try again after your fitness builds, or pick a longer build-up.";
   }
   box.innerHTML = html;
 }
@@ -2293,32 +2327,27 @@ async function sendWorkoutFlow(rideName){
 }
 
 /* ---------------- Settings ---------------- */
-/** Reflects the Intervals.icu mode in Settings: in proxy mode the API key field is disabled (the Worker holds the key) and the page says so; in direct mode both fields are editable.
+/** Reflects the Intervals.icu mode in Settings: in proxy mode the Worker holds an API key as a secret, so the key field is optional — leave it blank to use the Worker's key, or enter one here to override it (stored in this browser, like the Wahoo token). In direct mode both fields are required.
  */
 function updateIcuSettingsUI(){
-  /* Reflects the Intervals.icu mode in Settings. In proxy mode the API key
-     is held by the Cloudflare Worker, so the key field is disabled and the
-     page says so plainly; only the athlete ID is asked for. In direct mode
-     the rider enters both, as before. */
   var keyInput = $("icuKey");
   var lede = $("settingsLede");
   /* On a Cloudflare deployment with the settings store, Settings are also
      synced to Cloudflare KV, so they follow the rider across devices. In
      local mode they live in this browser only. */
   var syncNote = (typeof settingsStoreAvailable !== "undefined" && settingsStoreAvailable)
-    ? " Settings are also synced to Cloudflare KV, so they follow you across devices."
+    ? " Synced to Cloudflare KV across devices."
     : "";
   if (icuMode === "proxy"){
-    keyInput.value = "";
-    keyInput.disabled = true;
-    keyInput.placeholder = "Held securely by your Cloudflare Worker — not needed here";
-    lede.textContent = "Intervals.icu is connected through your Cloudflare Worker, which holds the API key as a secret — it never enters this browser. Your Wahoo ride list lives in this browser." + syncNote + " Nothing here is sent anywhere except to Xert and Intervals.icu (via the Worker) when you load data.";
+    keyInput.disabled = false;
+    keyInput.placeholder = "Optional — overrides the Worker's key";
+    lede.textContent = "Intervals.icu runs through your Cloudflare Worker. A key here overrides it." + syncNote;
     var c = icuCreds();
-    $("icuStatus").textContent = c.id ? "Intervals.icu via Cloudflare Worker — athlete ID saved in this browser." : "";
+    $("icuStatus").textContent = c.id ? "Intervals.icu via Cloudflare Worker." + (c.key ? " Browser key overrides it." : "") : "";
   } else {
     keyInput.disabled = false;
     keyInput.placeholder = "API key from your Intervals.icu account page";
-    lede.textContent = "Intervals.icu and your Wahoo ride list live only in this browser." + syncNote + " Nothing here is sent anywhere except to Xert and Intervals.icu when you load data.";
+    lede.textContent = "Everything here lives in your browser." + syncNote;
   }
 }
 /** Restores the saved Settings into the form (Intervals.icu details, Wahoo list) and updates the Intervals.icu UI for the current mode.
@@ -2331,30 +2360,34 @@ function restoreSettings(){
     $("wahooList").value = wl.map(function(r){ return r.name + " | " + (r.mins ? r.mins + " min" : "") + (r.focus ? " | " + r.focus : ""); }).join("\n");
     $("wahooCount").textContent = wl.length + " rides saved";
   }
-  setWahooConnStatus(getWahooToken() ? "SYSTM connected — token saved in this browser." : "");
+  setWahooConnStatus(getWahooToken() ? "SYSTM connected." : "");
   renderRaces();
   updateIcuSettingsUI();
   if (icuMode === "direct"){
     var c = icuCreds();
-    $("icuStatus").textContent = (c.id && c.key) ? "Intervals.icu details saved in this browser." : "";
+    $("icuStatus").textContent = (c.id && c.key) ? "Intervals.icu saved." : "";
   }
 }
 $("saveIcuBtn").onclick = function(){
   var id = $("icuId").value.trim(), key = $("icuKey").value.trim();
   if (!id){ $("icuStatus").textContent = "Enter your Intervals.icu athlete ID."; return; }
   if (icuMode === "proxy"){
-    /* Proxy mode: the Worker holds the key, so only the athlete ID is saved.
-       Any key typed here is not kept — it must never enter this browser. */
+    /* Proxy mode: the Worker holds a key, so only the athlete ID is
+       required. A key typed here is optional — it is stored in this browser
+       and sent to the proxy to override the Worker's key. Clearing the
+       field removes the override. */
     localStorage.setItem(LS.icuId, id);
-    localStorage.removeItem(LS.icuKey);
-    $("icuStatus").textContent = "Saved. Loading HRV and walking from Intervals.icu (via your Cloudflare Worker)…";
+    if (key) localStorage.setItem(LS.icuKey, key);
+    else localStorage.removeItem(LS.icuKey);
+    $("icuStatus").textContent = "Saved. Loading HRV and walking…";
   } else {
     if (!key){ $("icuStatus").textContent = "Enter both the athlete ID and the API key."; return; }
     localStorage.setItem(LS.icuId, id);
     localStorage.setItem(LS.icuKey, key);
-    $("icuStatus").textContent = "Saved. Loading HRV and walking from Intervals.icu…";
+    $("icuStatus").textContent = "Saved. Loading HRV and walking…";
   }
-  /* The athlete ID (never the key) is also synced to the server copy. */
+  /* The athlete ID and the key are also synced to the server copy (the
+     Xert tokens are never synced). */
   saveServerSettings();
   loadAll().then(renderAll).catch(function(e){ toast("Intervals.icu: " + e.message, 5000); });
 };
@@ -2385,7 +2418,7 @@ $("connectWahooBtn").onclick = async function(){
       body: JSON.stringify({username: email, password: pass})
     });
   } catch(e){
-    setWahooConnStatus("Could not reach SYSTM (is the Worker proxy deployed?).");
+    setWahooConnStatus("Could not reach SYSTM.");
     return;
   }
   var j = null;
@@ -2395,16 +2428,18 @@ $("connectWahooBtn").onclick = async function(){
     return;
   }
   setWahooToken(j.token);
+  saveServerSettings();
   $("wahooPass").value = "";
-  setWahooConnStatus("Connected to SYSTM" + (j.name ? " as " + j.name : "") + ". Use “Refresh library from SYSTM” to pull your plan workouts.");
+  setWahooConnStatus("Connected to SYSTM" + (j.name ? " as " + j.name : "") + ". Refresh the library to pull your plan.");
   toast("Connected to SYSTM.");
 };
 $("saveWahooTokenBtn").onclick = function(){
   var token = $("wahooToken").value.trim();
   if (!token){ setWahooConnStatus("Paste a SYSTM token first."); return; }
   setWahooToken(token);
+  saveServerSettings();
   $("wahooToken").value = "";
-  setWahooConnStatus("SYSTM token saved in this browser. Use “Refresh library from SYSTM” to pull your plan workouts.");
+  setWahooConnStatus("Token saved. Refresh the library to pull your plan.");
   toast("SYSTM token saved.");
 };
 $("refreshWahooBtn").onclick = async function(){
@@ -2423,20 +2458,20 @@ $("refreshWahooBtn").onclick = async function(){
       body: JSON.stringify({operation: "plans", startDate: start, endDate: end})
     });
   } catch(e){
-    setWahooConnStatus("Could not reach SYSTM (is the Worker proxy deployed?).");
+    setWahooConnStatus("Could not reach SYSTM.");
     return;
   }
   var j = null;
   try { j = await r.json(); } catch(e){}
   if (!r.ok || !j || !j.data){
-    setWahooConnStatus((j && j.message) || "SYSTM did not return a library. Your token may have expired — connect again.");
+    setWahooConnStatus((j && j.message) || "No library returned. Your token may have expired — connect again.");
     return;
   }
   var fresh = parseSystmPlan(j.data);
   var merged = mergeSystmRides(fresh);
   $("wahooList").value = merged.map(function(x){ return x.name + " | " + (x.mins ? x.mins + " min" : "") + (x.focus ? " | " + x.focus : ""); }).join("\n");
   $("wahooCount").textContent = merged.length + " rides saved";
-  setWahooConnStatus("Library refreshed: " + fresh.length + " rides from your SYSTM plan (" + merged.length + " total in your list).");
+  setWahooConnStatus("Refreshed: " + fresh.length + " rides from your plan (" + merged.length + " total).");
   toast(fresh.length ? fresh.length + " SYSTM rides pulled in." : "No plan workouts found in that date range.");
   renderToday();
 };
@@ -2448,7 +2483,7 @@ function renderRaces(){
   var races = getRaces();
   var el = $("racesList");
   if (!races.length){
-    el.innerHTML = '<p class="small">No races added yet. Add your first race below — the optimizer compares a Forecast AI program for each race you list.</p>';
+    el.innerHTML = '<p class="small">No races yet. Add your first below.</p>';
     return;
   }
   el.innerHTML = races.map(function(r){
@@ -2508,7 +2543,7 @@ function deleteRace(key){
 /** Refreshes the optimizer list and the program summary after the races change, without reloading data.
  */
 function refreshOptimizerAndProgram(){
-  $("optimizerBox").innerHTML = '<p class="small">Run it when you&rsquo;re ready — it previews a plan for each of your races, which takes a few seconds.</p>' + optimizerForm();
+  $("optimizerBox").innerHTML = '<p class="small">Previews a plan for each race. Takes a few seconds.</p>' + optimizerForm();
   $("applyPlanBtn").disabled = true;
   $("optimizerNote").textContent = "";
   renderProgram();
@@ -2568,7 +2603,7 @@ function renderAll(){
   renderHeatmap();
   renderHrv();
   renderProgram();
-  $("optimizerBox").innerHTML = '<p class="small">Run it when you&rsquo;re ready — it previews a plan for each of your races, which takes a few seconds.</p>' + optimizerForm();
+  $("optimizerBox").innerHTML = '<p class="small">Previews a plan for each race. Takes a few seconds.</p>' + optimizerForm();
   $("applyPlanBtn").disabled = true;
 }
 /* ---------------- Colour theme (light / dark) ----------------
@@ -2616,17 +2651,21 @@ function toggleTheme(){
      addition to localStorage. The browser copy remains the working copy; KV
      is the cross-device copy. A failed fetch or save is non-fatal — the app
      keeps working on localStorage and never blocks on the server.
-   Xert OAuth tokens and the Intervals.icu API key are NEVER sent to KV. */
+   Xert OAuth tokens are NEVER sent to KV. The Intervals.icu API key and the
+   Wahoo SYSTM token ARE synced (they are the rider's own credentials, kept
+   in their own KV, keyed to their Access email) so they follow the rider
+   across devices like the rest of Settings. */
 var settingsStoreAvailable = false;
-/** Collects the settings that are safe to sync, from localStorage. The
- * Intervals.icu API key and the Xert tokens are deliberately not included.
- * @returns {{races: Array, wahoo: Array, wahooDone: Array, icuId: string, theme: string}} The settings object. */
+/** Collects the settings to sync, from localStorage. The Intervals.icu API key and the Wahoo SYSTM token are included, so they follow the rider across devices. The Xert tokens are deliberately not included.
+ * @returns {{races: Array, wahoo: Array, wahooDone: Array, icuId: string, icuKey: string, wahooToken: string, theme: string}} The settings object. */
 function collectSettings(){
   return {
     races: getRaces(),
     wahoo: getWahooList(),
     wahooDone: getWahooDone(),
     icuId: (localStorage.getItem(LS.icuId) || "").trim(),
+    icuKey: (localStorage.getItem(LS.icuKey) || "").trim(),
+    wahooToken: getWahooToken(),
     theme: currentTheme()
   };
 }
@@ -2640,6 +2679,8 @@ function applySettings(s){
   if (Array.isArray(s.wahoo)) localStorage.setItem(LS.wahoo, JSON.stringify(s.wahoo));
   if (Array.isArray(s.wahooDone)) localStorage.setItem(LS.wahooDone, JSON.stringify(s.wahooDone));
   if (typeof s.icuId === "string") localStorage.setItem(LS.icuId, s.icuId);
+  if (typeof s.icuKey === "string") localStorage.setItem(LS.icuKey, s.icuKey);
+  if (typeof s.wahooToken === "string") localStorage.setItem(LS.wahooToken, s.wahooToken);
   if (s.theme === "light" || s.theme === "dark") applyTheme(s.theme);
 }
 /** Fetches the stored settings from the server (GET /api/settings) and
@@ -2684,12 +2725,37 @@ async function saveServerSettings(){
     if (r && r.ok) settingsStoreAvailable = true;
   } catch(e){ /* non-fatal: localStorage still has the settings */ }
 }
+/* ---------------- Views (Dashboard / Settings) ----------------
+   Two views, switched by URL hash so they are bookmarkable and the back
+   button works: "#dashboard" (the default) and "#settings". The nav links
+   are plain anchors; a hashchange listener applies the route. Settings is
+   always reachable, even before Xert is connected. */
+/** Reads the current view from the URL hash.
+ * @returns {string} "dashboard" or "settings".
+ */
+function currentView(){
+  var h = (location.hash || "").replace(/^#\/?/, "");
+  return h === "settings" ? "settings" : "dashboard";
+}
+/** Shows one view and marks its nav tab active.
+ * @param {string} name - "dashboard" or "settings".
+ */
+function applyRoute(name){
+  var isSettings = name === "settings";
+  $("view-settings").classList.toggle("hidden", !isSettings);
+  $("view-dashboard").classList.toggle("hidden", isSettings);
+  $("navDashboard").classList.toggle("active", !isSettings);
+  $("navSettings").classList.toggle("active", isSettings);
+}
+window.addEventListener("hashchange", function(){ applyRoute(currentView()); });
+
 /** Startup: detects the Intervals.icu proxy, restores Settings, handles a sign-in return, updates the connection UI, and loads and renders the dashboard when connected.
  * @returns {Promise<void>}
  */
 async function init(){
   /* Sync the theme toggle with the theme the <head> script already applied. */
   applyTheme(currentTheme());
+  applyRoute(currentView());
   $("themeBtn").addEventListener("click", toggleTheme);
   /* Detect the Intervals.icu proxy first, so Settings and the HRV watch
      know whether the API key lives in the Worker or in this browser. */

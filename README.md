@@ -10,14 +10,15 @@ and your confirmation first. Nothing is ever auto-adjusted.
 
 ## Features
 
-- **Weekly + monthly buckets** — Low / High / Peak XSS, prescribed vs done,
-  as circular rings, plus a plain-words read of what each mix is building.
-- **Today** — XSS targets as rings, freshness, training status, workout of
-  the day, Xert's suggestions, and the best-matching Wahoo ride for the
-  prescription (it prefers rides you haven't done yet).
-- **Fitness & form** — threshold power trend and weekly training load for
-  the last 12 weeks, plus a visual of your fitness signature (TP, HIE, PP,
-  LTP) and your breakthrough count.
+- **Buckets** — one combined graphic: stacked concentric rings (Low outer,
+  High middle, Peak inner) for Today, this week and this month, arranged as
+  a triangle, plus a plain-words read of what each mix is building.
+- **Today** — XSS target, freshness, training status, workout of the day,
+  Xert's suggestions, and the best-matching Wahoo ride for the prescription
+  (it prefers rides you haven't done yet).
+- **Fitness & form** — two lines for the last 12 weeks: threshold power
+  (left watts axis) and weekly XSS (right XSS axis), plus a visual of your
+  fitness signature (TP, HIE, PP, LTP) and your breakthrough count.
 - **Training calendar** — a monthly heatmap (shade = XSS that day), and
   walking counted alongside cycling.
 - **HRV watch** — overnight HRV, resting heart rate and sleep from
@@ -50,8 +51,9 @@ data** — everything is read live in your own browser:
     the public repo works out of the box, with no deployment.
   - *Proxy mode:* when the app is deployed on Cloudflare, a same-origin
     Worker (`functions/api/intervals`) holds the API key as a secret and
-    adds the Authorization header server-side. The browser never sees the
-    key. The app detects the proxy automatically at startup.
+    adds the Authorization header server-side. You can also enter a key in
+    Settings — the proxy prefers it over the secret. The app detects the
+    proxy automatically at startup.
 - **Wahoo / SYSTM rides** — connect SYSTM in Settings (sign in with your
   SYSTM email and password, or paste a SYSTM token) and press **Refresh
   library** to pull your plan-calendar workouts dynamically. The manual
@@ -74,9 +76,9 @@ sign-in return.)
 ### Connect the rest
 
 - **Intervals.icu** (HRV watch + walking): in Settings, enter your athlete
-  ID and API key (from your Intervals.icu account page). Stored only in
-  this browser. In proxy mode (Cloudflare deployment) only the athlete ID
-  is needed — the key is held by the Worker.
+  ID and API key (from your Intervals.icu account page). Stored in your
+  browser. In proxy mode the key is optional — the Worker holds one as a
+  secret, and a key entered here overrides it.
 - **Wahoo / SYSTM rides**: in Settings, connect SYSTM (email + password,
   or paste a SYSTM token) and press **Refresh library** to pull the
   workouts from your plan calendar. The manual paste box is still there as
@@ -125,21 +127,21 @@ stored on any server.
   Cloudflare deployment with the KV binding, they are also synced to
   Cloudflare KV keyed to your Access email. See "Settings storage" below.
 - **No server-stored data except the optional settings sync.** Tokens, the
-  Intervals.icu key (direct mode only) and the Wahoo list live in the
-  rider's own browser by default. The hosted copy is static files plus the
-  Intervals.icu proxy Function and the settings store Function.
-- **Xert tokens and the Intervals.icu key are never stored in KV.** Xert
-  OAuth tokens stay in browser localStorage (per-device OAuth, as they
-  should). The Intervals.icu key stays a Worker secret
-  (`INTERVALS_ICU_API_KEY`) and never enters the browser on the Cloudflare
-  deployment.
+  Intervals.icu key and the Wahoo list live in the rider's own browser by
+  default. The hosted copy is static files plus the Intervals.icu proxy
+  Function and the settings store Function.
+- **Xert tokens are never stored in KV.** Xert OAuth tokens stay in browser
+  localStorage (per-device OAuth, as they should). The Intervals.icu key
+  and the Wahoo token ARE synced to KV (your own KV, keyed to your Access
+  email) so they follow you across devices, like the rest of Settings.
 - **Xert Client ID is a public client ID.** It is in the code by design
   (OAuth + PKCE, no secret). It can only connect the account that owns that
   My App — it cannot connect anyone else's Xert account.
-- **Intervals.icu key** (direct mode) is a long-lived credential that gives
-  full access to that Intervals.icu account. Keep it in your own browser
-  only. On the Cloudflare deployment it is held as an encrypted Worker
-  secret instead, and the browser never sees it.
+- **Intervals.icu key** is a long-lived credential that gives full access
+  to that Intervals.icu account. Keep it in your own browser (and your own
+  KV) only. On the Cloudflare deployment it can also be held as an
+  encrypted Worker secret instead — the proxy prefers a key entered in
+  Settings over the secret.
 - **The proxy is not an open proxy.** It only forwards the two read
   endpoints the dashboard uses (`athlete/{id}/wellness`,
   `athlete/{id}/activities`), only accepts GET, and sets no CORS headers,
@@ -172,8 +174,8 @@ Two modes, by design:
   fetch or save never breaks the localStorage path.
 
 What is synced: races, the Wahoo ride list, the list of Wahoo rides marked
-done, the Intervals.icu athlete ID, and the theme. What is **never**
-synced: Xert OAuth tokens and the Intervals.icu API key.
+done, the Intervals.icu athlete ID and API key, the Wahoo SYSTM token, and
+the theme. What is **never** synced: Xert OAuth tokens.
 
 To enable the synced mode on a Cloudflare deployment, create a KV
 namespace and bind it to the Pages project (both the dashboard binding and
@@ -242,11 +244,14 @@ fails with a redirect mismatch. (Xert allows the browser to call the API
 from registered web origins, so the hosted origin works once the redirect
 is registered.)
 
-### 4. Set the Intervals.icu Worker secret
+### 4. Set the Intervals.icu Worker secret (optional)
 
 The proxy (`functions/api/intervals`) reads the key from the
-`INTERVALS_ICU_API_KEY` secret. Set it yourself — never paste the key in
-chat, in a file, or in git. Type it at the prompt when asked:
+`INTERVALS_ICU_API_KEY` secret. This is optional — you can instead enter
+the key in Settings (stored in your browser), and the proxy prefers it
+over the secret. Set the secret yourself if you want the key kept
+server-side — never paste the key in chat, in a file, or in git. Type it
+at the prompt when asked:
 
 ```sh
 wrangler pages secret put INTERVALS_ICU_API_KEY --project-name xert-training-dashboard
@@ -262,9 +267,10 @@ after its deployment. Pushing any commit to `main` triggers an automatic
 redeploy (the project is connected to GitHub), or use Retry deployment on
 the latest deployment in the dashboard.
 
-Without the secret the proxy answers 503 and the dashboard falls back to
-asking for the key in Settings (direct-browser mode). With it set, the app
-detects the proxy at startup and the key never enters the browser.
+Without the secret the proxy answers 503 unless a key is entered in
+Settings, which the proxy then uses. With the secret set, the app detects
+the proxy at startup and uses the secret unless a key is entered in
+Settings, which takes precedence.
 
 ### 5. Lock it behind Cloudflare Access
 
