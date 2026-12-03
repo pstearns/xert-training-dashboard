@@ -26,10 +26,11 @@ and your confirmation first. Nothing is ever auto-adjusted.
   so plainly and proposes an easier swap — it never changes the plan itself.
 - **Program, in plain English** — which plan is active, how far through it
   you are, threshold power, this week's XSS, your last breakthrough.
-- **Program optimizer** — previews your three 2027 race programs with
-  Xert's Forecast AI (Old Tucson 10'er, 24 Hours in the Old Pueblo, Whiskey
-  Off-Road) and recommends the one that best improves everything, not just
-  one race. It only previews; creating a program asks you to confirm first.
+- **Program optimizer** — previews a Forecast AI program for each race you
+  list in Settings and recommends the one that best improves everything, not
+  just one race. It only previews; creating a program asks you to confirm
+  first. Your races live only in your browser (localStorage) — the repo
+  ships with none, and no race is ever written into the code.
 - **Change actions, each previewed and confirmed** — override today's XSS
   targets, replace today's workout (or make it a Magic Buckets day), send a
   workout to Garmin / Wahoo / Zwift, adapt or create a plan.

@@ -39,7 +39,7 @@
   --card:#1b2330;
   --ink:#e8e6e1;
   --ink-soft:#c3cdd9;
-  --muted:#8b98a8;
+  --muted:#9aa8b8;
   --line:#28323f;
   --line-strong:#3a4757;
   --low:#4aa897;
@@ -124,7 +124,7 @@ p{margin:0 0 10px}
 .stat .lbl{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
 .kv{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--line);font-size:14.5px}
 .kv:last-child{border-bottom:0}
-.kv b{font-weight:600}
+.kv b{font-weight:600;padding-right:6px}
 .rings{display:flex;gap:18px;flex-wrap:wrap;justify-content:space-around}
 .ring{text-align:center;min-width:110px}
 .ring svg{display:block;margin:0 auto}
@@ -184,8 +184,9 @@ label{display:block;font-size:13px;font-weight:600;margin:12px 0 5px}
   font-size:14px;z-index:60;max-width:90vw;
 }
 .sigbars{display:grid;gap:10px;margin-top:6px}
-.sigbar{display:grid;grid-template-columns:86px 1fr 74px;gap:10px;align-items:center;font-size:14px}
+.sigbar{display:grid;grid-template-columns:86px 1fr 74px 62px;gap:10px;align-items:center;font-size:14px}
 .sigbar .val{text-align:right;font-family:"IBM Plex Mono",ui-monospace,monospace;font-weight:600}
+.sigbar .max{font-size:12px;color:var(--muted);text-align:right;font-family:"IBM Plex Mono",ui-monospace,monospace;white-space:nowrap}
 footer{margin-top:28px;font-size:12.5px;color:var(--muted)}
 hr.sep{border:0;border-top:1px solid var(--line);margin:18px 0}
 .stars{color:var(--high);letter-spacing:2px;font-size:17px}
@@ -315,7 +316,7 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:18px 0}
         <h2>Training calendar</h2>
         <p class="lede" id="heatMonth"></p>
         <div id="heatmap"></div>
-        <div class="legend"><span>Shade = XSS that day. Darker = more strain.</span></div>
+        <div class="legend" id="heatLegend"><span>Shade = XSS that day. Darker = more strain.</span></div>
         <hr class="sep">
         <h3>Walking, alongside cycling</h3>
         <div id="walkingBox" class="small">Loading&hellip;</div>
@@ -338,10 +339,10 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:18px 0}
 
     <section class="card" style="margin-top:16px">
       <h2>Program optimizer &mdash; which race program gets you furthest?</h2>
-      <p class="lede">Compares your three 2027 race programs with Xert&rsquo;s Forecast AI preview, and tells you which one best improves everything &mdash; not just one race &mdash; and whether it&rsquo;s actually achievable. It only previews; nothing is created until you say so.</p>
-      <div id="optimizerBox"><p class="small">Run it when you&rsquo;re ready &mdash; it previews three plans, which takes a few seconds.</p></div>
+      <p class="lede">Compares a program for each of your races with Xert&rsquo;s Forecast AI preview, and tells you which one best improves everything &mdash; not just one race &mdash; and whether it&rsquo;s actually achievable. It only previews; nothing is created until you say so.</p>
+      <div id="optimizerBox"><p class="small">Run it when you&rsquo;re ready &mdash; it previews a plan for each of your races, which takes a few seconds.</p></div>
       <div class="btnrow" style="margin-top:10px">
-        <button class="btn" id="runOptimizerBtn">Compare the three programs</button>
+        <button class="btn" id="runOptimizerBtn">Compare the programs</button>
         <button class="btn ghost" id="applyPlanBtn" disabled>Use the recommended program</button>
       </div>
       <p class="small" id="optimizerNote" style="margin-top:8px"></p>
@@ -371,6 +372,53 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:18px 0}
             <span class="small" id="wahooCount"></span>
           </div>
         </div>
+      </div>
+      <hr class="sep">
+      <h3>Your races</h3>
+      <p class="small">The races the optimizer compares programs for. Add the races you&rsquo;re training towards &mdash; name, date, event type, terrain and how long the race takes. Stored only in this browser, never in the app&rsquo;s code or repo.</p>
+      <div id="racesList"></div>
+      <div class="fieldrow">
+        <div>
+          <label for="raceName">Race name</label>
+          <input type="text" id="raceName" placeholder="e.g. Spring gravel race" autocomplete="off">
+          <label for="raceDate">Date</label>
+          <input type="date" id="raceDate">
+        </div>
+        <div>
+          <label for="raceType">Event type</label>
+          <select id="raceType">
+            <option value="MTB-XC">MTB cross-country</option>
+            <option value="MTB-Enduro">MTB enduro</option>
+            <option value="Gravel Race">Gravel race</option>
+            <option value="Road Race">Road race</option>
+            <option value="Time Trial">Time trial</option>
+            <option value="Stage Race">Stage race</option>
+            <option value="Gran Fondo">Gran fondo</option>
+            <option value="Cyclocross">Cyclocross</option>
+          </select>
+          <label for="raceTerrain">Terrain</label>
+          <select id="raceTerrain">
+            <option value="Flat">Flat</option>
+            <option value="Rolling">Rolling</option>
+            <option value="Hilly">Hilly</option>
+            <option value="Mountainous">Mountainous</option>
+          </select>
+        </div>
+      </div>
+      <div class="fieldrow">
+        <div>
+          <label for="raceDuration">Duration (minutes)</label>
+          <input type="number" id="raceDuration" placeholder="e.g. 600" min="1">
+        </div>
+        <div>
+          <label for="raceNote">Note (optional)</label>
+          <input type="text" id="raceNote" placeholder="e.g. 10-hour MTB lap race" autocomplete="off">
+        </div>
+      </div>
+      <div class="btnrow" style="margin-top:10px">
+        <button class="btn ghost small" id="addRaceBtn">Add race</button>
+        <button class="btn ghost small hidden" id="cancelRaceBtn">Cancel</button>
+        <span class="small" id="raceStatus"></span>
       </div>
       <hr class="sep">
       <div class="btnrow">
@@ -412,7 +460,7 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:18px 0}
    Weekly and monthly Low / High / Peak buckets (prescribed vs done), today's
    prescription with the best-matching Wahoo ride, the fitness signature and
    a fitness/form chart, a training calendar heatmap, the program in plain
-   English, a program optimizer across three 2027 races, an HRV watch from
+   English, a program optimizer across your races, an HRV watch from
    Intervals.icu, and walking counted alongside cycling.
 
    How it connects
@@ -481,6 +529,7 @@ var LS = {
   icuKey: "xert.icu_key",
   wahoo: "xert.wahoo_list",
   wahooDone: "xert.wahoo_done",
+  races: "xert.races",
   theme: "xert.theme"
 };
 var SS = { verifier: "xert.code_verifier", state: "xert.state", pending: "xert.pending_auth" };
@@ -1069,6 +1118,27 @@ function setWahooDone(name, done){
   if (!done && i >= 0) d.splice(i, 1);
   localStorage.setItem(LS.wahooDone, JSON.stringify(d));
 }
+/* ---------------- Races (per-user, stored in this browser only) ----------------
+   The races the optimizer compares programs for. They live in localStorage
+   on the rider's own browser — nothing about them is in the app's code or
+   repo, so the public repo ships with no races and no personal data. A race
+   is {key, name, date (YYYY-MM-DD), type, terrain, duration (minutes), note}.
+   The optimizer previews one Forecast AI program per race. */
+/** Returns the rider's saved races from localStorage (empty array when none).
+ * @returns {Array} The saved races.
+ */
+function getRaces(){
+  try {
+    var r = JSON.parse(localStorage.getItem(LS.races) || "[]");
+    return Array.isArray(r) ? r : [];
+  } catch(e){ return []; }
+}
+/** Saves the rider's races to localStorage.
+ * @param {Array} races - The races to save.
+ */
+function saveRaces(races){
+  localStorage.setItem(LS.races, JSON.stringify(races));
+}
 /* Match a Wahoo ride to today's prescription. Prefers undone rides, then focus, then duration. */
 /** Works out which focus today's XSS target trains most: VO2 when Peak is a large share, threshold when High dominates, otherwise endurance. Used to match a Wahoo ride to the prescription.
  * @param {Object} t - XSS target {low, high, peak, total}.
@@ -1285,8 +1355,8 @@ function ringBlock(label, actual, planned, color){
  */
 function lineChart(points, w, h){
   /* points: [{x: label, tp: number|null, load: number}] — draws TP line + load bars. */
-  w = w || 640; h = h || 180;
-  var pad = {l: 34, r: 8, t: 10, b: 22};
+  w = w || 640; h = h || 220;
+  var pad = {l: 44, r: 36, t: 10, b: 22};
   var tpVals = points.map(function(p){ return p.tp; }).filter(function(v){ return v != null; });
   var loadVals = points.map(function(p){ return p.load || 0; });
   var tpMin = tpVals.length ? Math.min.apply(null, tpVals) : 0;
@@ -1303,21 +1373,39 @@ function lineChart(points, w, h){
     var y = Yload(p.load || 0);
     s += '<rect x="' + (X(i) - bw/2).toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(0, (h - pad.b - y)).toFixed(1) + '" fill="' + cssVar("--high") + '" rx="2"/>';
   });
-  var d = "";
+  /* Threshold power: a line when there are two or more points. A single point is
+     shown as a dot with its value labelled, not as a one-point "line". */
+  if (tpVals.length === 1){
+    var si = points.findIndex(function(p){ return p.tp != null; });
+    var sp = points[si];
+    s += '<circle cx="' + X(si).toFixed(1) + '" cy="' + Ytp(sp.tp).toFixed(1) + '" r="3.5" fill="' + cssVar("--accent") + '"/>';
+    s += '<text x="' + X(si).toFixed(1) + '" y="' + (Ytp(sp.tp) - 8).toFixed(1) + '" font-size="11" fill="' + cssVar("--accent") + '" text-anchor="middle" font-family="IBM Plex Mono, monospace">' + Math.round(sp.tp) + ' W</text>';
+  } else if (tpVals.length > 1){
+    var d = "";
+    points.forEach(function(p, i){
+      if (p.tp == null) return;
+      d += (d ? " L" : "M") + X(i).toFixed(1) + " " + Ytp(p.tp).toFixed(1);
+    });
+    if (d) s += '<path d="' + d + '" fill="none" stroke="' + cssVar("--accent") + '" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
+    points.forEach(function(p, i){
+      if (p.tp == null) return;
+      s += '<circle cx="' + X(i).toFixed(1) + '" cy="' + Ytp(p.tp).toFixed(1) + '" r="3" fill="' + cssVar("--accent") + '"/>';
+    });
+  }
   points.forEach(function(p, i){
-    if (p.tp == null) return;
-    d += (d ? " L" : "M") + X(i).toFixed(1) + " " + Ytp(p.tp).toFixed(1);
+    if (i % 2 === 0) s += '<text x="' + X(i).toFixed(1) + '" y="' + (h - 6) + '" font-size="11" fill="' + cssVar("--muted") + '" text-anchor="middle" font-family="IBM Plex Mono, monospace">' + esc(p.x) + '</text>';
   });
-  if (d) s += '<path d="' + d + '" fill="none" stroke="' + cssVar("--accent") + '" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
-  points.forEach(function(p, i){
-    if (p.tp == null) return;
-    s += '<circle cx="' + X(i).toFixed(1) + '" cy="' + Ytp(p.tp).toFixed(1) + '" r="3" fill="' + cssVar("--accent") + '"/>';
+  /* TP axis labels, right-aligned against the axis and clear of the first bar. */
+  s += '<text x="' + (pad.l - 14) + '" y="' + (pad.t + 8) + '" font-size="10" fill="' + cssVar("--muted") + '" text-anchor="end" font-family="IBM Plex Mono, monospace">' + Math.round(tpMax) + 'W</text>';
+  s += '<text x="' + (pad.l - 14) + '" y="' + (h - pad.b) + '" font-size="10" fill="' + cssVar("--muted") + '" text-anchor="end" font-family="IBM Plex Mono, monospace">' + Math.round(tpMin) + 'W</text>';
+  /* Right-hand XSS axis, so the bar heights read against a scale. */
+  var xssTicks = [0, Math.round(loadMax / 2), Math.round(loadMax)];
+  var seen = {};
+  xssTicks.forEach(function(v){
+    if (seen[v]) return;
+    seen[v] = true;
+    s += '<text x="' + (w - 4) + '" y="' + (Yload(v) + 3).toFixed(1) + '" font-size="10" fill="' + cssVar("--muted") + '" text-anchor="end" font-family="IBM Plex Mono, monospace">' + fmtXss(v) + '</text>';
   });
-  points.forEach(function(p, i){
-    if (i % 2 === 0) s += '<text x="' + X(i).toFixed(1) + '" y="' + (h - 6) + '" font-size="10" fill="' + cssVar("--muted") + '" text-anchor="middle" font-family="IBM Plex Mono, monospace">' + esc(p.x) + '</text>';
-  });
-  s += '<text x="4" y="' + (pad.t + 8) + '" font-size="10" fill="' + cssVar("--muted") + '" font-family="IBM Plex Mono, monospace">' + Math.round(tpMax) + 'W</text>';
-  s += '<text x="4" y="' + (h - pad.b) + '" font-size="10" fill="' + cssVar("--muted") + '" font-family="IBM Plex Mono, monospace">' + Math.round(tpMin) + 'W</text>';
   s += '</svg>';
   return s;
 }
@@ -1331,7 +1419,7 @@ function lineChart(points, w, h){
 function sparkline(vals, w, h, band){
   /* vals: numbers (null = missing). band: {lo, hi} baseline band. */
   w = w || 560; h = h || 90;
-  var pad = {l: 6, r: 6, t: 8, b: 8};
+  var pad = {l: 6, r: 14, t: 8, b: 8};
   var nums = vals.filter(function(v){ return v != null; });
   if (!nums.length) return '<p class="small">No HRV data in the last 30 days.</p>';
   var min = Math.min.apply(null, nums.concat(band ? [band.lo] : []));
@@ -1441,14 +1529,18 @@ function renderBuckets(){
   var acts = DATA.activities || [];
   var weekA = sumXss(acts, ws, we), weekP = plannedXss(DATA.calendar, ws, we);
   var monA = sumXss(acts, ms, me), monP = plannedXss(DATA.calendar, ms, me);
-  $("weekRings").innerHTML =
-    ringBlock("Low", weekA.low, weekP.low, cssVar("--low")) +
-    ringBlock("High", weekA.high, weekP.high, cssVar("--high")) +
-    ringBlock("Peak", weekA.peak, weekP.peak, cssVar("--peak"));
-  $("monthRings").innerHTML =
-    ringBlock("Low", monA.low, monP.low, cssVar("--low")) +
-    ringBlock("High", monA.high, monP.high, cssVar("--high")) +
-    ringBlock("Peak", monA.peak, monP.peak, cssVar("--peak"));
+  /* With nothing planned, three hollow rings read as empty placeholders — a
+     single compact line says the same thing without the empty graphics. */
+  $("weekRings").innerHTML = weekP.total
+    ? ringBlock("Low", weekA.low, weekP.low, cssVar("--low")) +
+      ringBlock("High", weekA.high, weekP.high, cssVar("--high")) +
+      ringBlock("Peak", weekA.peak, weekP.peak, cssVar("--peak"))
+    : '<p class="small" style="margin:0">Nothing planned in the Xert calendar yet.</p>';
+  $("monthRings").innerHTML = monP.total
+    ? ringBlock("Low", monA.low, monP.low, cssVar("--low")) +
+      ringBlock("High", monA.high, monP.high, cssVar("--high")) +
+      ringBlock("Peak", monA.peak, monP.peak, cssVar("--peak"))
+    : '<p class="small" style="margin:0">Nothing planned in the Xert calendar yet.</p>';
   $("weekTotals").innerHTML =
     '<div class="kv"><span>Done this week</span><b class="mono">' + fmtXss(weekA.total) + ' XSS · ' + weekA.count + ' rides · ' + Math.round(weekA.minutes) + ' min</b></div>'
     + '<div class="kv"><span>Prescribed this week</span><b class="mono">' + (weekP.total ? fmtXss(weekP.total) + ' XSS' : 'not set in the Xert calendar') + '</b></div>';
@@ -1534,8 +1626,9 @@ function renderFitness(){
     var v = val == null ? 0 : val;
     var pct = max ? Math.min(100, v / max * 100) : 0;
     return '<div class="sigbar"><span>' + esc(label) + '</span>'
-      + '<div class="bar"><i style="width:' + pct.toFixed(1) + '%;background:#1f4e79"></i></div>'
-      + '<span class="val">' + (val == null ? "—" : fmtInt(val) + " " + unit) + '</span></div>';
+      + '<div class="bar"><i style="width:' + pct.toFixed(1) + '%;background:' + cssVar("--accent") + '"></i></div>'
+      + '<span class="val">' + (val == null ? "—" : fmtInt(val) + " " + unit) + '</span>'
+      + '<span class="max">/ ' + fmtInt(max) + ' ' + unit + '</span></div>';
   }
   $("sigBars").innerHTML =
     sigRow("Threshold (TP)", s2.ftp, "W", 400) +
@@ -1543,7 +1636,7 @@ function renderFitness(){
     sigRow("HIE", s2.hie, "kJ", 40) +
     sigRow("Lower thr. (LTP)", s2.ltp, "W", 300);
   $("sigTp").textContent = s2.ftp != null ? Math.round(s2.ftp) + " W" : "—";
-  $("sigHie").textContent = s2.hie != null ? s2.hie.toFixed(1) + " kJ" : "—";
+  $("sigHie").textContent = s2.hie != null ? Math.round(s2.hie) + " kJ" : "—";
   $("sigPp").textContent = s2.pp != null ? Math.round(s2.pp) + " W" : "—";
   $("sigLtp").textContent = s2.ltp != null ? Math.round(s2.ltp) + " W" : "—";
   var br = DATA.breakthroughs;
@@ -1599,6 +1692,10 @@ function renderHeatmap(){
     html += '<div class="cell' + (isToday ? " today" : "") + '" style="background:' + shade(v) + ';color:' + (v && v/(max||1) >= 0.5 ? "#fff" : "var(--ink-soft)") + '" title="' + key + (v ? " · " + Math.round(v) + " XSS" : " · rest") + '">' + day + '</div>';
   }
   $("heatmap").innerHTML = '<div class="heat">' + html + '</div>';
+  /* When the month has no activities at all, say so under the caption — otherwise
+     the grid of identical rest cells reads like a placeholder. */
+  $("heatLegend").innerHTML = '<span>Shade = XSS that day. Darker = more strain.</span>'
+    + (Object.keys(byDay).length ? "" : '<span>No activities logged yet this month — your first ride will shade in here.</span>');
   /* Walking */
   var w = $("walkingBox");
   var ws = mondayOf(today), we = addDays(ws, 6);
@@ -1679,7 +1776,7 @@ function renderHrv(){
   }
 }
 
-/** Renders the program in plain English: which plan is active and how far through it is, threshold power, this week's XSS, the last breakthrough, and the three 2027 races.
+/** Renders the program in plain English: which plan is active and how far through it is, threshold power, this week's XSS, the last breakthrough, and the rider's races (from Settings).
  */
 function renderProgram(){
   var box = $("programPlain");
@@ -1704,7 +1801,20 @@ function renderProgram(){
     var d = (last.date || last.start_date || "").slice(0,10);
     lines.push("Your last breakthrough was " + (d ? "on " + d : "recently") + " — a ride where you went past what your signature said you could do, so it went up.");
   }
-  lines.push("Next up: the three 2027 races — Old Tucson 10’er (Jan 16), 24 Hours in the Old Pueblo (Feb 12–14) and Whiskey Off-Road (May 1–2). Run the optimizer below to see which program gets you furthest.");
+  /* The races come from the rider's own list in Settings (localStorage), never from the repo. */
+  var races = getRaces();
+  if (races.length){
+    var bits = races.map(function(r){
+      var ds = "";
+      if (r.date){
+        var d = new Date(r.date + "T12:00:00");
+        if (!isNaN(d)) ds = d.toLocaleDateString("en-US", {month:"short", day:"numeric"});
+      }
+      return esc(r.name) + (ds ? " (" + ds + ")" : "");
+    });
+    var list = bits.length > 1 ? bits.slice(0, -1).join(", ") + " and " + bits[bits.length - 1] : bits[0];
+    lines.push("Next up: " + list + ". Run the optimizer below to see which program gets you furthest.");
+  }
   box.innerHTML = "<p>" + lines.join("</p><p>") + "</p>";
 }
 
@@ -1735,34 +1845,38 @@ $("modalConfirm").onclick = function(){
 $("modalBack").addEventListener("click", function(e){ if (e.target === $("modalBack")) closeModal(); });
 
 /* ---------------- Optimizer ---------------- */
-var RACES = [
-  {key:"tucson", name:"Old Tucson 10’er", date:"2027-01-16", type:"MTB-XC", terrain:"Hilly", duration:600, note:"10-hour MTB lap race"},
-  {key:"pueblo", name:"24 Hours in the Old Pueblo", date:"2027-02-12", type:"MTB-XC", terrain:"Hilly", duration:480, note:"Team entry — your share of the riding"},
-  {key:"whiskey", name:"Whiskey Off-Road Omnium", date:"2027-05-01", type:"Gravel Race", terrain:"Mountainous", duration:300, note:"50 mi MTB Sat + 40 mi gravel Sun"}
-];
 var optimizerResult = null;
 
-/** Returns the HTML listing the three 2027 race programs (date, type, terrain, duration) shown under the optimizer.
+/** Returns the HTML listing the rider's races (date, type, terrain, duration) shown under the optimizer. When no races are saved yet, returns a prompt to add them in Settings.
  * @returns {string} HTML markup.
  */
 function optimizerForm(){
-  return RACES.map(function(r){
-    return '<div class="kv"><span><b>' + esc(r.name) + '</b><br><span class="small">' + esc(r.note) + '</span></span>'
-      + '<span class="mono" style="text-align:right">' + esc(r.date) + '<br>' + esc(r.type) + ' · ' + esc(r.terrain) + '<br>' + r.duration + ' min</span></div>';
+  var races = getRaces();
+  if (!races.length){
+    return '<p class="small">No races added yet. Add your races in Settings below and the optimizer will compare a Forecast AI program for each one.</p>';
+  }
+  return races.map(function(r){
+    return '<div class="kv"><span><b>' + esc(r.name) + '</b><br><span class="small">' + esc(r.note || "") + '</span></span>'
+      + '<span class="mono" style="text-align:right;white-space:nowrap;flex-shrink:0">' + esc(r.date) + '<br>' + esc(r.type) + ' · ' + esc(r.terrain) + '<br>' + r.duration + ' min</span></div>';
   }).join("");
 }
-/** Previews all three 2027 race programs with Xert's Forecast AI (plan/create/preview) and renders the comparison. When a preview isn't rated "fine" it tries one easier lever (Polar specificity) as an alternative. Nothing is created — preview only.
+/** Previews a program for each of the rider's races with Xert's Forecast AI (plan/create/preview) and renders the comparison. When a preview isn't rated "fine" it tries one easier lever (Polar specificity) as an alternative. Nothing is created — preview only.
  * @returns {Promise<void>}
  */
 async function runOptimizer(){
+  var races = getRaces();
   var box = $("optimizerBox");
   var btn = $("runOptimizerBtn");
+  if (!races.length){
+    box.innerHTML = '<p class="small">No races added yet. Add your races in Settings below, then run the optimizer to compare a program for each one.</p>';
+    return;
+  }
   btn.disabled = true;
   $("applyPlanBtn").disabled = true;
-  box.innerHTML = '<p class="small">Previewing three plans with Xert&rsquo;s Forecast AI…</p>';
+  box.innerHTML = '<p class="small">Previewing a plan for each of your races with Xert&rsquo;s Forecast AI…</p>';
   var rows = [];
-  for (var i = 0; i < RACES.length; i++){
-    var r = RACES[i];
+  for (var i = 0; i < races.length; i++){
+    var r = races[i];
     var body = {type:"event", target_date:r.date, event_type:r.type, terrain:r.terrain, duration:r.duration, specificity:"Mixed"};
     try {
       var prev = await xertPost("/oauth/v2/plan/create/preview", body);
@@ -1828,14 +1942,14 @@ function renderOptimizer(rows){
     var fine = best.score === 2;
     html += '<div class="notice ' + (fine ? "good" : "warn") + '" style="margin-top:12px"><b>Recommendation: ' + esc(best.race.name) + '.</b> '
       + (fine
-        ? 'It&rsquo;s achievable as previewed, and it builds all-round fitness — the Mixed plan works your threshold, endurance and top end together, which is what you want with three different races ahead. The other two are still worth doing; this is the program that best gets you there.'
-        : 'It&rsquo;s the closest to achievable of the three, but Xert flags it — see the rating above. The Polar variant is the easier lever to pull. Nothing has been created; use the button below only if you want this program, and it will ask you to confirm first.')
+        ? 'It&rsquo;s achievable as previewed, and it builds all-round fitness — the Mixed plan works your threshold, endurance and top end together, which is what you want with your races ahead. The others are still worth doing; this is the program that best gets you there.'
+        : 'It&rsquo;s the closest to achievable of your races, but Xert flags it — see the rating above. The Polar variant is the easier lever to pull. Nothing has been created; use the button below only if you want this program, and it will ask you to confirm first.')
       + '</div>';
     $("applyPlanBtn").disabled = false;
     $("applyPlanBtn").onclick = function(){ applyPlan(best); };
     $("optimizerNote").textContent = "“Use the recommended program” creates that Forecast AI plan in Xert. It will replace your current plan, and it asks you to confirm first.";
   } else {
-    $("optimizerNote").textContent = "None of the three previews came back achievable. That usually means the target dates are too soon for the load — try the optimizer again after your fitness builds, or pick a longer build-up.";
+    $("optimizerNote").textContent = "None of the previews came back achievable. That usually means the target dates are too soon for the load — try the optimizer again after your fitness builds, or pick a longer build-up.";
   }
   box.innerHTML = html;
 }
@@ -2091,6 +2205,7 @@ function restoreSettings(){
     $("wahooList").value = wl.map(function(r){ return r.name + " | " + (r.mins ? r.mins + " min" : "") + (r.focus ? " | " + r.focus : ""); }).join("\n");
     $("wahooCount").textContent = wl.length + " rides saved";
   }
+  renderRaces();
   updateIcuSettingsUI();
   if (icuMode === "direct"){
     var c = icuCreds();
@@ -2126,6 +2241,109 @@ $("saveWahooBtn").onclick = function(){
   toast(rides.length ? rides.length + " Wahoo rides saved." : "No rides found — check the format: Name | 60 min | threshold");
   renderToday();
 };
+/* ---------------- Races settings ---------------- */
+var editingRaceKey = null;
+/** Renders the rider's saved races into the Settings list, each with Edit and Delete. An empty list gets a prompt to add the first race.
+ */
+function renderRaces(){
+  var races = getRaces();
+  var el = $("racesList");
+  if (!races.length){
+    el.innerHTML = '<p class="small">No races added yet. Add your first race below — the optimizer compares a Forecast AI program for each race you list.</p>';
+    return;
+  }
+  el.innerHTML = races.map(function(r){
+    var bits = [];
+    if (r.date) bits.push(esc(r.date));
+    if (r.type) bits.push(esc(r.type));
+    if (r.terrain) bits.push(esc(r.terrain));
+    if (r.duration) bits.push(r.duration + " min");
+    return '<div class="kv"><span><b>' + esc(r.name) + '</b><br><span class="small">' + bits.join(" · ") + (r.note ? "<br>" + esc(r.note) : "") + '</span></span>'
+      + '<span class="btnrow"><button class="btn ghost small" data-edit-race="' + esc(r.key) + '">Edit</button><button class="btn ghost small" data-del-race="' + esc(r.key) + '">Delete</button></span></div>';
+  }).join("");
+  el.querySelectorAll("[data-edit-race]").forEach(function(b){
+    b.onclick = function(){ startEditRace(b.getAttribute("data-edit-race")); };
+  });
+  el.querySelectorAll("[data-del-race]").forEach(function(b){
+    b.onclick = function(){ deleteRace(b.getAttribute("data-del-race")); };
+  });
+}
+/** Clears the race form and returns it to "add" mode.
+ */
+function resetRaceForm(){
+  editingRaceKey = null;
+  ["raceName","raceDate","raceDuration","raceNote"].forEach(function(id){ $(id).value = ""; });
+  $("raceType").selectedIndex = 0;
+  $("raceTerrain").selectedIndex = 0;
+  $("addRaceBtn").textContent = "Add race";
+  hide($("cancelRaceBtn"));
+}
+/** Fills the race form from a saved race so it can be edited.
+ * @param {string} key - The race key.
+ */
+function startEditRace(key){
+  var r = getRaces().filter(function(x){ return x.key === key; })[0];
+  if (!r) return;
+  editingRaceKey = key;
+  $("raceName").value = r.name || "";
+  $("raceDate").value = r.date || "";
+  $("raceType").value = r.type || "MTB-XC";
+  $("raceTerrain").value = r.terrain || "Hilly";
+  $("raceDuration").value = r.duration || "";
+  $("raceNote").value = r.note || "";
+  $("addRaceBtn").textContent = "Save race";
+  show($("cancelRaceBtn"));
+  $("raceStatus").textContent = "Editing “" + r.name + "”. Change the details and save, or cancel.";
+}
+/** Deletes a saved race and refreshes the list, optimizer and program summary.
+ * @param {string} key - The race key.
+ */
+function deleteRace(key){
+  var races = getRaces().filter(function(r){ return r.key !== key; });
+  saveRaces(races);
+  if (editingRaceKey === key) resetRaceForm();
+  renderRaces();
+  refreshOptimizerAndProgram();
+  toast("Race deleted.");
+}
+/** Refreshes the optimizer list and the program summary after the races change, without reloading data.
+ */
+function refreshOptimizerAndProgram(){
+  $("optimizerBox").innerHTML = '<p class="small">Run it when you&rsquo;re ready — it previews a plan for each of your races, which takes a few seconds.</p>' + optimizerForm();
+  $("applyPlanBtn").disabled = true;
+  $("optimizerNote").textContent = "";
+  renderProgram();
+}
+$("addRaceBtn").onclick = function(){
+  var name = $("raceName").value.trim();
+  var date = $("raceDate").value;
+  var duration = parseInt($("raceDuration").value, 10);
+  if (!name){ $("raceStatus").textContent = "Give the race a name."; return; }
+  if (!date){ $("raceStatus").textContent = "Pick the race date."; return; }
+  if (!duration || duration <= 0){ $("raceStatus").textContent = "Enter the race duration in minutes."; return; }
+  var wasEdit = !!editingRaceKey;
+  var race = {
+    key: editingRaceKey || ("r" + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36)),
+    name: name,
+    date: date,
+    type: $("raceType").value,
+    terrain: $("raceTerrain").value,
+    duration: duration,
+    note: $("raceNote").value.trim()
+  };
+  var races = getRaces();
+  if (wasEdit) races = races.map(function(r){ return r.key === editingRaceKey ? race : r; });
+  else races.push(race);
+  saveRaces(races);
+  resetRaceForm();
+  renderRaces();
+  refreshOptimizerAndProgram();
+  $("raceStatus").textContent = wasEdit ? "Race updated." : "Race added.";
+};
+$("cancelRaceBtn").onclick = function(){
+  resetRaceForm();
+  $("raceStatus").textContent = "";
+};
 $("refreshBtn").onclick = async function(){
   $("refreshBtn").disabled = true;
   try { await loadAll(); renderAll(); toast("Refreshed."); }
@@ -2151,7 +2369,7 @@ function renderAll(){
   renderHeatmap();
   renderHrv();
   renderProgram();
-  $("optimizerBox").innerHTML = '<p class="small">Run it when you&rsquo;re ready — it previews three plans, which takes a few seconds.</p>' + optimizerForm();
+  $("optimizerBox").innerHTML = '<p class="small">Run it when you&rsquo;re ready — it previews a plan for each of your races, which takes a few seconds.</p>' + optimizerForm();
   $("applyPlanBtn").disabled = true;
 }
 /* ---------------- Colour theme (light / dark) ----------------
