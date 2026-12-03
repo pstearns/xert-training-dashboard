@@ -42,3 +42,16 @@
 name = "xert-training-dashboard"
 pages_build_output_dir = "."
 compatibility_date = "2026-12-01"
+
+# Settings store: the rider's Settings (races, Wahoo list, Intervals.icu
+# athlete ID, theme) are stored in this Cloudflare KV namespace, keyed to
+# the rider's Cloudflare Access email, so they survive reloads and follow
+# the rider across devices. The binding is also set in the Cloudflare
+# dashboard (Workers & Pages -> xert-training-dashboard -> Settings ->
+# Bindings), which is the one the live site uses; this file keeps local
+# wrangler runs consistent. Xert OAuth tokens and the Intervals.icu API key
+# are NEVER stored in KV — tokens stay in browser localStorage and the key
+# stays a Worker secret (INTERVALS_ICU_API_KEY).
+[[kv_namespaces]]
+binding = "SETTINGS_KV"
+id = "1da4f9ac4bb34c4383993ccea3ddcfbf"

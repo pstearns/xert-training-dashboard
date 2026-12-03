@@ -52,8 +52,12 @@ data** — everything is read live in your own browser:
     Worker (`functions/api/intervals`) holds the API key as a secret and
     adds the Authorization header server-side. The browser never sees the
     key. The app detects the proxy automatically at startup.
-- **Wahoo / SYSTM rides** — you paste a short list in Settings (one ride
-  per line: `Name | 60 min | threshold`). It lives only in your browser.
+- **Wahoo / SYSTM rides** — connect SYSTM in Settings (sign in with your
+  SYSTM email and password, or paste a SYSTM token) and press **Refresh
+  library** to pull your plan-calendar workouts dynamically. The manual
+  paste box is still there as a fallback for rides the API does not return.
+  The list lives only in your browser (and in KV on a deployment that has
+  the settings store).
 
 ## Run it locally (nothing to install)
 
@@ -73,11 +77,20 @@ sign-in return.)
   ID and API key (from your Intervals.icu account page). Stored only in
   this browser. In proxy mode (Cloudflare deployment) only the athlete ID
   is needed — the key is held by the Worker.
-- **Wahoo / SYSTM rides**: in Settings, paste the short list — the rides in
-  your current SYSTM plan calendar plus favourites you actually ride. One
-  line per ride: name, duration, focus. Don't paste the whole ~352-workout
-  catalogue; there is no bulk export for it, and the short list is all the
-  dashboard needs to pick an undone ride that fits each day's prescription.
+- **Wahoo / SYSTM rides**: in Settings, connect SYSTM (email + password,
+  or paste a SYSTM token) and press **Refresh library** to pull the
+  workouts from your plan calendar. The manual paste box is still there as
+  a fallback — one line per ride: name, duration, focus. Don't paste the
+  whole ~352-workout catalogue; the short list is all the dashboard needs
+  to pick an undone ride that fits each day's prescription.
+
+  The library is pulled through SYSTM's undocumented GraphQL API
+  (`https://api.thesufferfest.com/graphql`) via the same-origin Worker
+  proxy (`functions/api/wahoo`); the official Wahoo Cloud API does not
+  expose the SYSTM workout library, so it is not used for this. Your SYSTM
+  credentials are exchanged for a token server-side and never logged or
+  stored there; the token is kept only in your browser, like the Xert
+  tokens.
 
 ### If sign-in fails with `invalid_scope`
 
@@ -108,10 +121,18 @@ stored on any server.
 
 ## Security model
 
-- **No backend, no database, no server-stored data.** Tokens, the
-  Intervals.icu key (direct mode only) and the Wahoo list live only in the
-  rider's own browser. The hosted copy is static files plus the
-  Intervals.icu proxy Function.
+- **Settings are stored in your browser (localStorage) by default.** On a
+  Cloudflare deployment with the KV binding, they are also synced to
+  Cloudflare KV keyed to your Access email. See "Settings storage" below.
+- **No server-stored data except the optional settings sync.** Tokens, the
+  Intervals.icu key (direct mode only) and the Wahoo list live in the
+  rider's own browser by default. The hosted copy is static files plus the
+  Intervals.icu proxy Function and the settings store Function.
+- **Xert tokens and the Intervals.icu key are never stored in KV.** Xert
+  OAuth tokens stay in browser localStorage (per-device OAuth, as they
+  should). The Intervals.icu key stays a Worker secret
+  (`INTERVALS_ICU_API_KEY`) and never enters the browser on the Cloudflare
+  deployment.
 - **Xert Client ID is a public client ID.** It is in the code by design
   (OAuth + PKCE, no secret). It can only connect the account that owns that
   My App — it cannot connect anyone else's Xert account.
@@ -130,6 +151,48 @@ stored on any server.
   Connected Apps) or delete it on the My App page; regenerate the
   Intervals.icu API key on your Intervals.icu account page. See
   [SECURITY.md](SECURITY.md).
+
+## Settings storage
+
+Settings are stored in your browser (localStorage) by default. On a
+Cloudflare deployment with the KV binding, they are also synced to
+Cloudflare KV keyed to your Access email.
+
+Two modes, by design:
+
+- **Local mode (the default).** Settings live in the browser
+  (localStorage) only. That is all this repo needs — it works out of the
+  box with zero Cloudflare setup: no KV namespace, no binding, no Worker
+  secret. When the settings endpoint (`/api/settings`) is unavailable, the
+  app silently continues on localStorage. KV is never required.
+- **Synced mode (a Cloudflare deployment with the KV binding).** Settings
+  are also synced to Cloudflare KV, in addition to localStorage, so they
+  survive reloads and follow the rider across devices. The browser copy
+  remains the working copy; KV is the cross-device copy. A failed settings
+  fetch or save never breaks the localStorage path.
+
+What is synced: races, the Wahoo ride list, the list of Wahoo rides marked
+done, the Intervals.icu athlete ID, and the theme. What is **never**
+synced: Xert OAuth tokens and the Intervals.icu API key.
+
+To enable the synced mode on a Cloudflare deployment, create a KV
+namespace and bind it to the Pages project (both the dashboard binding and
+`wrangler.toml`):
+
+```sh
+# Create the namespace (note the id it prints)
+wrangler kv namespace create xert-training-dashboard-settings
+
+# Bind it in wrangler.toml
+# [[kv_namespaces]]
+# binding = "SETTINGS_KV"
+# id = "<the namespace id>"
+```
+
+Then set the same binding in the Cloudflare dashboard (Workers & Pages →
+your Pages project → Settings → Bindings → Add binding → KV namespace →
+variable name `SETTINGS_KV`) and redeploy. The dashboard binding is the
+one the live site uses.
 
 ## Deploy it on Cloudflare (personal instance)
 

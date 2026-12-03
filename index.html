@@ -9,51 +9,55 @@
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{
-  --paper:#f6f4ef;
-  --card:#fffdf8;
-  --ink:#1b2a44;
-  --ink-soft:#3a4a63;
-  --muted:#6b7686;
-  --line:#e3ded2;
-  --line-strong:#cfc8b8;
+  --paper:#f7f8f7;
+  --card:#ffffff;
+  --ink:#14201d;
+  --ink-soft:#3c4a45;
+  --muted:#65746d; /* darkened one step from the specified #6e7d77 so
+    13px secondary text reaches WCAG AA (4.62:1 on paper, 4.92:1 on
+    card); same green-grey hue, still clearly muted against --ink. */
+  --line:#e3e7e4;
+  --line-strong:#c9d0cc;
   --low:#2e7d6b;
   --high:#b7791f;
   --peak:#a63a2e;
-  --good:#256b5e;
+  --good:#0e7490;
   --warn:#b7791f;
   --bad:#a63a2e;
-  --accent:#1f4e79;
+  --accent:#0e7490;
   --accent-ink:#ffffff;
-  --track:#eee9dc;
-  --band:#dcead9;
+  --track:#e8ebe9;
+  --band:#d5e8e2;
   --input-bg:#ffffff;
   --on-ink:#ffffff;
-  --overlay:rgba(27,42,68,.45);
+  --overlay:rgba(20,32,29,.45);
   --radius:10px;
 }
-/* Dark mode: the same ink-navy identity, darkened — a deep navy-charcoal
-   paper with soft off-white text. The bucket and status colours are the
-   same hues lightened just enough to read on dark, still muted, never neon. */
+/* Dark mode: the same cyan-teal identity, darkened — a deep green-charcoal
+   paper with soft off-white text. The bucket colours stay semantic
+   (Low green, High amber, Peak red), lightened just enough to read on
+   dark, still muted, never neon. The accent is a lighter cyan so it reads
+   clearly on the dark surfaces. */
 [data-theme="dark"]{
-  --paper:#141a24;
-  --card:#1b2330;
-  --ink:#e8e6e1;
-  --ink-soft:#c3cdd9;
-  --muted:#9aa8b8;
-  --line:#28323f;
-  --line-strong:#3a4757;
+  --paper:#0f1a17;
+  --card:#162420;
+  --ink:#e9ebe9;
+  --ink-soft:#bcc8c2;
+  --muted:#8b9a93;
+  --line:#22332d;
+  --line-strong:#33473f;
   --low:#4aa897;
   --high:#d19a3a;
   --peak:#c96a5a;
-  --good:#4aa897;
+  --good:#4db8c9;
   --warn:#d19a3a;
   --bad:#c96a5a;
-  --accent:#7fa8cc;
-  --accent-ink:#ffffff;
-  --track:#28323f;
-  --band:#22352f;
-  --input-bg:#1b2330;
-  --on-ink:#141a24;
+  --accent:#4db8c9;
+  --accent-ink:#0f1a17;
+  --track:#22332d;
+  --band:#1d332b;
+  --input-bg:#162420;
+  --on-ink:#0f1a17;
   --overlay:rgba(0,0,0,.6);
 }
 *{box-sizing:border-box}
@@ -82,6 +86,15 @@ p{margin:0 0 10px}
   margin-bottom:20px;
 }
 .topbar .brand{font-size:22px;font-weight:700;letter-spacing:-.02em}
+/* Finch mark: a quiet attribution, not a logo. A small bird glyph in the
+   ink colour and "by Finch" in muted type, next to the dashboard name.
+   It stays small in both themes and never competes with the content. */
+.finch-mark{
+  display:inline-flex;align-items:center;gap:5px;vertical-align:middle;
+  margin-left:10px;font-size:12px;font-weight:500;color:var(--muted);
+  letter-spacing:.01em;white-space:nowrap;
+}
+.finch-mark svg{width:17px;height:17px;color:var(--ink-soft);flex:none}
 .topbar .sub{font-size:13px;color:var(--muted)}
 .topbar .spacer{flex:1}
 .chip{
@@ -111,8 +124,14 @@ p{margin:0 0 10px}
 @media (max-width:820px){.grid.two,.grid.three{grid-template-columns:1fr}}
 .card{
   background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
-  padding:18px 20px;
+  padding:20px 22px;transition:border-color .15s ease;
 }
+/* A card's border darkens slightly on hover — a quiet hover, no shadow,
+   no lift. The Today card keeps its accent edge on hover. */
+.card:hover{border-color:var(--line-strong)}
+/* Today is the lead card: it answers "what do I do today", so it carries
+   a restrained accent edge that draws the eye without shouting. */
+#todayCard{border-left:3px solid var(--accent)}
 .card h2{margin-bottom:4px}
 .card .lede{color:var(--muted);font-size:14px;margin-bottom:12px}
 .hero{
@@ -120,7 +139,7 @@ p{margin:0 0 10px}
 }
 @media (max-width:820px){.hero{grid-template-columns:1fr}}
 .stat-row{display:flex;gap:22px;flex-wrap:wrap;margin:10px 0 4px}
-.stat .num{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:26px;font-weight:600;line-height:1.1}
+.stat .num{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:28px;font-weight:600;line-height:1.1}
 .stat .lbl{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
 .kv{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--line);font-size:14.5px}
 .kv:last-child{border-bottom:0}
@@ -209,7 +228,7 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:18px 0}
 
   <header class="topbar">
     <div>
-      <div class="brand">Xert Training Dashboard</div>
+      <div class="brand">Xert Training Dashboard <span class="finch-mark" title="Built with Finch"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><ellipse cx="11.5" cy="14.5" rx="6" ry="4.8" transform="rotate(-18 11.5 14.5)"/><circle cx="16.5" cy="8.5" r="3.4"/><path d="M19.5 7.2 L22.5 9 L19.5 10.6 Z"/><path d="M7 16.5 L2.5 21 L5.5 21.5 L9 18 Z"/></svg>by Finch</span></div>
       <div class="sub">Prescribed · Done · Where you are</div>
     </div>
     <div class="spacer"></div>
@@ -222,7 +241,7 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:18px 0}
   <!-- Empty / connect state -->
   <section id="emptyState" class="card">
     <h2>Your training, in one place</h2>
-    <p class="lede">Connect Xert and this dashboard shows what was prescribed, what you&rsquo;ve done, and where you are &mdash; weekly and monthly buckets, today&rsquo;s prescription with a matching Wahoo ride, your program in plain English, and an HRV watch that suggests backing off when you&rsquo;re run down. It never changes anything in Xert without asking you first.</p>
+    <p class="lede">Connect Xert and see what was prescribed, what you&rsquo;ve done, and where you are &mdash; weekly and monthly buckets, today&rsquo;s ride, your program in plain words, and an HRV watch. Nothing changes in Xert without your say-so.</p>
     <div class="btnrow">
       <button class="btn" id="connectBtn2">Connect to Xert</button>
       <button class="btn ghost" id="howBtn">How this connects</button>
@@ -326,7 +345,7 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:18px 0}
     <div class="grid two" style="margin-top:16px">
       <section class="card" id="hrvCard">
         <h2>HRV watch</h2>
-        <p class="lede">From Intervals.icu &mdash; overnight HRV, resting heart rate and sleep. Green means train as planned. Yellow means ease off. Red means rest, or a short easy spin.</p>
+        <p class="lede">Overnight HRV, resting heart rate and sleep, from Intervals.icu. Green: train as planned. Yellow: ease off. Red: rest, or a short easy spin.</p>
         <div id="hrvBody"><p class="small">Add your Intervals.icu athlete ID and API key in Settings below to turn the HRV watch on.</p></div>
         <div id="hrvPropose" style="margin-top:12px"></div>
       </section>
@@ -339,7 +358,7 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:18px 0}
 
     <section class="card" style="margin-top:16px">
       <h2>Program optimizer &mdash; which race program gets you furthest?</h2>
-      <p class="lede">Compares a program for each of your races with Xert&rsquo;s Forecast AI preview, and tells you which one best improves everything &mdash; not just one race &mdash; and whether it&rsquo;s actually achievable. It only previews; nothing is created until you say so.</p>
+      <p class="lede">One program per race, previewed with Forecast AI. It picks the one that improves everything &mdash; not just one race &mdash; and says whether it&rsquo;s actually achievable. Previews only; nothing is created until you say so.</p>
       <div id="optimizerBox"><p class="small">Run it when you&rsquo;re ready &mdash; it previews a plan for each of your races, which takes a few seconds.</p></div>
       <div class="btnrow" style="margin-top:10px">
         <button class="btn" id="runOptimizerBtn">Compare the programs</button>
@@ -364,9 +383,26 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:18px 0}
           <p class="small" id="icuStatus" style="margin-top:8px"></p>
         </div>
         <div>
+          <h3 style="margin-top:0">Connect Wahoo (SYSTM)</h3>
+          <p class="small">Pull your SYSTM workout library straight from Wahoo, so the dashboard can match each day&rsquo;s prescription to a ride you haven&rsquo;t done. This uses SYSTM&rsquo;s own API through a Cloudflare Worker — your SYSTM login and token stay in this browser. The official Wahoo API doesn&rsquo;t expose the workout library, so this is the only way to pull it.</p>
+          <label for="wahooEmail">SYSTM email</label>
+          <input type="text" id="wahooEmail" placeholder="you@example.com" autocomplete="off">
+          <label for="wahooPass">SYSTM password</label>
+          <input type="password" id="wahooPass" placeholder="Your SYSTM password" autocomplete="off">
+          <div class="btnrow" style="margin-top:10px">
+            <button class="btn ghost small" id="connectWahooBtn">Connect with SYSTM login</button>
+          </div>
+          <label for="wahooToken">Or paste a SYSTM token</label>
+          <input type="text" id="wahooToken" placeholder="Paste a SYSTM token" autocomplete="off">
+          <div class="btnrow" style="margin-top:10px">
+            <button class="btn ghost small" id="saveWahooTokenBtn">Save token</button>
+            <button class="btn ghost small" id="refreshWahooBtn">Refresh library from SYSTM</button>
+          </div>
+          <p class="small" id="wahooConnStatus" style="margin-top:8px"></p>
+          <hr class="sep">
           <label for="wahooList">Your Wahoo / SYSTM rides</label>
           <textarea id="wahooList" placeholder="One ride per line: Name | 60 min | threshold&#10;Example:&#10;The Chores | 58 min | threshold&#10;Long Scream | 64 min | endurance&#10;Nine Hammers | 59 min | VO2"></textarea>
-          <p class="small">Paste just the short list that matters &mdash; the rides in your current SYSTM plan calendar plus favourites you actually ride. One line per ride: name, duration, focus. This is the pool the dashboard picks an <i>undone</i> ride from for each day&rsquo;s prescription. Don&rsquo;t paste the whole ~352-workout catalogue; there&rsquo;s no bulk export for it.</p>
+          <p class="small">Paste just the short list that matters &mdash; the rides in your current SYSTM plan calendar plus favourites you actually ride. One line per ride: name, duration, focus. This is the pool the dashboard picks an <i>undone</i> ride from for each day&rsquo;s prescription. Don&rsquo;t paste the whole ~352-workout catalogue; there&rsquo;s no bulk export for it. If you connected SYSTM above, the library refresh fills this in for you — this box stays as a fallback for rides the API doesn&rsquo;t return.</p>
           <div class="btnrow" style="margin-top:6px">
             <button class="btn ghost small" id="saveWahooBtn">Save Wahoo list</button>
             <span class="small" id="wahooCount"></span>
@@ -375,7 +411,7 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:18px 0}
       </div>
       <hr class="sep">
       <h3>Your races</h3>
-      <p class="small">The races the optimizer compares programs for. Add the races you&rsquo;re training towards &mdash; name, date, event type, terrain and how long the race takes. Stored only in this browser, never in the app&rsquo;s code or repo.</p>
+      <p class="small">The races the optimizer compares programs for. Add the races you&rsquo;re training towards &mdash; name, date, event type, terrain and how long the race takes. Stored in your browser (and synced to Cloudflare KV on a deployment that has it), never in the app&rsquo;s code or repo.</p>
       <div id="racesList"></div>
       <div class="fieldrow">
         <div>
@@ -529,6 +565,7 @@ var LS = {
   icuKey: "xert.icu_key",
   wahoo: "xert.wahoo_list",
   wahooDone: "xert.wahoo_done",
+  wahooToken: "xert.wahoo_token",
   races: "xert.races",
   theme: "xert.theme"
 };
@@ -1117,7 +1154,88 @@ function setWahooDone(name, done){
   if (done && i < 0) d.push(name);
   if (!done && i >= 0) d.splice(i, 1);
   localStorage.setItem(LS.wahooDone, JSON.stringify(d));
+  saveServerSettings();
 }
+
+/* ---------------- Wahoo SYSTM (dynamic library pull) ----------------
+   The official Wahoo Cloud API does NOT expose the SYSTM workout library,
+   so the library is pulled through SYSTM's own (undocumented) GraphQL API
+   via the same-origin Worker proxy (/api/wahoo/*), using the
+   suffersync queries as the reference. The SYSTM token lives only in this
+   browser (localStorage), like the Xert tokens. The manual paste box stays
+   as a fallback for rides the API does not return. */
+/** Returns the saved SYSTM token from localStorage ("" when none).
+ * @returns {string} The SYSTM token. */
+function getWahooToken(){
+  try { return localStorage.getItem(LS.wahooToken) || ""; } catch(e){ return ""; }
+}
+/** Saves the SYSTM token to localStorage. The token is never sent to the
+ * settings store (KV) — it stays in this browser only.
+ * @param {string} token - The SYSTM token. */
+function setWahooToken(token){
+  try { localStorage.setItem(LS.wahooToken, token || ""); } catch(e){}
+}
+/** Derives a matching focus (vo2 / threshold / endurance) from a SYSTM
+ * workout's 4DP ratings (each 1–5). The highest-rated system is the focus:
+ * neuromuscular or anaerobic capacity means short hard efforts, MAP means
+ * threshold, FTP means endurance.
+ * @param {Object} r - The ratings {nm, ac, map, ftp}.
+ * @returns {string} "vo2", "threshold" or "endurance". */
+function systmFocus(r){
+  if (!r) return "endurance";
+  var nm = r.nm || 0, ac = r.ac || 0, map = r.map || 0, ftp = r.ftp || 0;
+  var max = Math.max(nm, ac, map, ftp);
+  if (max <= 0) return "endurance";
+  if (nm === max || ac === max) return "vo2";
+  if (map === max) return "threshold";
+  return "endurance";
+}
+/** Turns a SYSTM plan-calendar response (GetUserPlansRange) into the
+ * dashboard's Wahoo ride list. Each plan item carries its workouts as
+ * prospects; the list is deduped by name, and every ride is tagged
+ * src "systm" so a refresh can replace the API-sourced rides without
+ * touching rides the rider pasted by hand.
+ * @param {Object} data - The GraphQL data ({userPlan: [...]}).
+ * @returns {Array<{name: string, mins: number|null, focus: string, src: string}>} The rides. */
+function parseSystmPlan(data){
+  var items = (data && data.userPlan) || [];
+  var seen = {}, rides = [];
+  items.forEach(function(it){
+    (it.prospects || []).forEach(function(p){
+      var name = (p.name || "").trim();
+      if (!name || seen[name]) return;
+      seen[name] = true;
+      var mins = null;
+      if (p.plannedDuration) mins = Math.round(p.plannedDuration / 60);
+      var focus = systmFocus(p.metrics && p.metrics.ratings);
+      rides.push({name: name, mins: mins, focus: focus, src: "systm"});
+    });
+  });
+  return rides;
+}
+/** Merges freshly pulled SYSTM rides into the saved Wahoo list: the old
+ * API-sourced rides (src "systm") are replaced, and rides the rider
+ * pasted by hand are kept. The merged list is saved to localStorage and
+ * to the server settings copy.
+ * @param {Array} fresh - The freshly pulled SYSTM rides. */
+function mergeSystmRides(fresh){
+  var kept = getWahooList().filter(function(r){ return r.src !== "systm"; });
+  var names = {};
+  kept.forEach(function(r){ names[r.name] = true; });
+  fresh.forEach(function(r){
+    if (!names[r.name]){ kept.push(r); names[r.name] = true; }
+  });
+  localStorage.setItem(LS.wahoo, JSON.stringify(kept));
+  saveServerSettings();
+  return kept;
+}
+/** Updates the Wahoo connection status line in Settings.
+ * @param {string} [msg] - The message to show ("" clears it). */
+function setWahooConnStatus(msg){
+  var el = $("wahooConnStatus");
+  if (el) el.textContent = msg || "";
+}
+
 /* ---------------- Races (per-user, stored in this browser only) ----------------
    The races the optimizer compares programs for. They live in localStorage
    on the rider's own browser — nothing about them is in the app's code or
@@ -1133,11 +1251,13 @@ function getRaces(){
     return Array.isArray(r) ? r : [];
   } catch(e){ return []; }
 }
-/** Saves the rider's races to localStorage.
+/** Saves the rider's races to localStorage, and to the server copy when the
+ * settings store is available (non-fatal when it is not).
  * @param {Array} races - The races to save.
  */
 function saveRaces(races){
   localStorage.setItem(LS.races, JSON.stringify(races));
+  saveServerSettings();
 }
 /* Match a Wahoo ride to today's prescription. Prefers undone rides, then focus, then duration. */
 /** Works out which focus today's XSS target trains most: VO2 when Peak is a large share, threshold when High dominates, otherwise endurance. Used to match a Wahoo ride to the prescription.
@@ -1670,8 +1790,8 @@ function renderHeatmap(){
   /* Green scale from the track colour (rest) up to the Low teal (hardest day).
      Dark mode uses the same steps darkened, so the cells read on the dark
      background instead of glowing light cream. */
-  var lightScale = ["#eee9dc", "#cfe0d8", "#9cc4b4", "#5da08c", "#2e7d6b"];
-  var darkScale = ["#28323f", "#1f3a33", "#2e5a4e", "#3d7a68", "#4aa897"];
+  var lightScale = ["#e8ebe9", "#cfe0d8", "#9cc4b4", "#5da08c", "#2e7d6b"];
+  var darkScale = ["#22332d", "#1d3a33", "#26584b", "#357a66", "#4aa897"];
   var scale = currentTheme() === "dark" ? darkScale : lightScale;
   function shade(v){
     if (!v) return scale[0];
@@ -2182,17 +2302,23 @@ function updateIcuSettingsUI(){
      the rider enters both, as before. */
   var keyInput = $("icuKey");
   var lede = $("settingsLede");
+  /* On a Cloudflare deployment with the settings store, Settings are also
+     synced to Cloudflare KV, so they follow the rider across devices. In
+     local mode they live in this browser only. */
+  var syncNote = (typeof settingsStoreAvailable !== "undefined" && settingsStoreAvailable)
+    ? " Settings are also synced to Cloudflare KV, so they follow you across devices."
+    : "";
   if (icuMode === "proxy"){
     keyInput.value = "";
     keyInput.disabled = true;
     keyInput.placeholder = "Held securely by your Cloudflare Worker — not needed here";
-    lede.textContent = "Intervals.icu is connected through your Cloudflare Worker, which holds the API key as a secret — it never enters this browser. Your Wahoo ride list lives only in this browser. Nothing here is sent anywhere except to Xert and Intervals.icu (via the Worker) when you load data.";
+    lede.textContent = "Intervals.icu is connected through your Cloudflare Worker, which holds the API key as a secret — it never enters this browser. Your Wahoo ride list lives in this browser." + syncNote + " Nothing here is sent anywhere except to Xert and Intervals.icu (via the Worker) when you load data.";
     var c = icuCreds();
     $("icuStatus").textContent = c.id ? "Intervals.icu via Cloudflare Worker — athlete ID saved in this browser." : "";
   } else {
     keyInput.disabled = false;
     keyInput.placeholder = "API key from your Intervals.icu account page";
-    lede.textContent = "Intervals.icu and your Wahoo ride list live only in this browser. Nothing here is sent anywhere except to Xert and Intervals.icu when you load data.";
+    lede.textContent = "Intervals.icu and your Wahoo ride list live only in this browser." + syncNote + " Nothing here is sent anywhere except to Xert and Intervals.icu when you load data.";
   }
 }
 /** Restores the saved Settings into the form (Intervals.icu details, Wahoo list) and updates the Intervals.icu UI for the current mode.
@@ -2205,6 +2331,7 @@ function restoreSettings(){
     $("wahooList").value = wl.map(function(r){ return r.name + " | " + (r.mins ? r.mins + " min" : "") + (r.focus ? " | " + r.focus : ""); }).join("\n");
     $("wahooCount").textContent = wl.length + " rides saved";
   }
+  setWahooConnStatus(getWahooToken() ? "SYSTM connected — token saved in this browser." : "");
   renderRaces();
   updateIcuSettingsUI();
   if (icuMode === "direct"){
@@ -2227,18 +2354,90 @@ $("saveIcuBtn").onclick = function(){
     localStorage.setItem(LS.icuKey, key);
     $("icuStatus").textContent = "Saved. Loading HRV and walking from Intervals.icu…";
   }
+  /* The athlete ID (never the key) is also synced to the server copy. */
+  saveServerSettings();
   loadAll().then(renderAll).catch(function(e){ toast("Intervals.icu: " + e.message, 5000); });
 };
 $("clearIcuBtn").onclick = function(){
   localStorage.removeItem(LS.icuId); localStorage.removeItem(LS.icuKey);
   $("icuId").value = ""; $("icuKey").value = ""; $("icuStatus").textContent = "Cleared.";
+  saveServerSettings();
   DATA.icuWellness = null; DATA.icuActs = null; renderHrv(); renderHeatmap();
 };
 $("saveWahooBtn").onclick = function(){
   var rides = parseWahooList($("wahooList").value);
   localStorage.setItem(LS.wahoo, JSON.stringify(rides));
+  saveServerSettings();
   $("wahooCount").textContent = rides.length + " rides saved";
   toast(rides.length ? rides.length + " Wahoo rides saved." : "No rides found — check the format: Name | 60 min | threshold");
+  renderToday();
+};
+/* ---------------- Wahoo SYSTM connection ---------------- */
+$("connectWahooBtn").onclick = async function(){
+  var email = $("wahooEmail").value.trim(), pass = $("wahooPass").value;
+  if (!email || !pass){ setWahooConnStatus("Enter your SYSTM email and password."); return; }
+  setWahooConnStatus("Connecting to SYSTM…");
+  var r = null;
+  try {
+    r = await fetch("/api/wahoo/auth", {
+      method: "POST",
+      headers: {"Content-Type": "application/json", "Accept": "application/json"},
+      body: JSON.stringify({username: email, password: pass})
+    });
+  } catch(e){
+    setWahooConnStatus("Could not reach SYSTM (is the Worker proxy deployed?).");
+    return;
+  }
+  var j = null;
+  try { j = await r.json(); } catch(e){}
+  if (!r.ok || !j || !j.token){
+    setWahooConnStatus((j && j.message) || "SYSTM did not accept those details.");
+    return;
+  }
+  setWahooToken(j.token);
+  $("wahooPass").value = "";
+  setWahooConnStatus("Connected to SYSTM" + (j.name ? " as " + j.name : "") + ". Use “Refresh library from SYSTM” to pull your plan workouts.");
+  toast("Connected to SYSTM.");
+};
+$("saveWahooTokenBtn").onclick = function(){
+  var token = $("wahooToken").value.trim();
+  if (!token){ setWahooConnStatus("Paste a SYSTM token first."); return; }
+  setWahooToken(token);
+  $("wahooToken").value = "";
+  setWahooConnStatus("SYSTM token saved in this browser. Use “Refresh library from SYSTM” to pull your plan workouts.");
+  toast("SYSTM token saved.");
+};
+$("refreshWahooBtn").onclick = async function(){
+  var token = getWahooToken();
+  if (!token){ setWahooConnStatus("Connect Wahoo first — sign in with your SYSTM login or paste a token."); return; }
+  setWahooConnStatus("Pulling your SYSTM plan workouts…");
+  /* A wide window (90 days back, 180 ahead) so the current plan and the
+     plan ahead are both covered; the list is deduped by name. */
+  var today = new Date();
+  var start = isoDay(addDays(today, -90)), end = isoDay(addDays(today, 180));
+  var r = null;
+  try {
+    r = await fetch("/api/wahoo/library", {
+      method: "POST",
+      headers: {"Content-Type": "application/json", "Accept": "application/json", "Authorization": "Bearer " + token},
+      body: JSON.stringify({operation: "plans", startDate: start, endDate: end})
+    });
+  } catch(e){
+    setWahooConnStatus("Could not reach SYSTM (is the Worker proxy deployed?).");
+    return;
+  }
+  var j = null;
+  try { j = await r.json(); } catch(e){}
+  if (!r.ok || !j || !j.data){
+    setWahooConnStatus((j && j.message) || "SYSTM did not return a library. Your token may have expired — connect again.");
+    return;
+  }
+  var fresh = parseSystmPlan(j.data);
+  var merged = mergeSystmRides(fresh);
+  $("wahooList").value = merged.map(function(x){ return x.name + " | " + (x.mins ? x.mins + " min" : "") + (x.focus ? " | " + x.focus : ""); }).join("\n");
+  $("wahooCount").textContent = merged.length + " rides saved";
+  setWahooConnStatus("Library refreshed: " + fresh.length + " rides from your SYSTM plan (" + merged.length + " total in your list).");
+  toast(fresh.length ? fresh.length + " SYSTM rides pulled in." : "No plan workouts found in that date range.");
   renderToday();
 };
 /* ---------------- Races settings ---------------- */
@@ -2395,12 +2594,95 @@ function applyTheme(theme){
   try { localStorage.setItem(LS.theme, theme); } catch(e){}
   var b = $("themeBtn");
   if (b) b.textContent = theme === "dark" ? "Light mode" : "Dark mode";
+  /* The theme choice is also synced to the server copy when available. */
+  if (typeof saveServerSettings === "function") saveServerSettings();
   if (typeof DATA !== "undefined" && DATA.user) renderAll();
 }
 /** Switches between light and dark.
  */
 function toggleTheme(){
   applyTheme(currentTheme() === "dark" ? "light" : "dark");
+}
+
+/* ---------------- Settings sync (localStorage + Cloudflare KV) ----------------
+   Two modes, by design:
+   - Local mode (the default): Settings live in this browser (localStorage)
+     only. That is all the public repo needs — it works out of the box with
+     zero Cloudflare setup, no KV namespace, no binding, no Worker secret.
+     When the /api/settings endpoint is absent (local use, or a copy without
+     the KV binding) the app silently continues on localStorage.
+   - Synced mode (a Cloudflare deployment with the KV binding): Settings are
+     ALSO synced to Cloudflare KV, keyed to the rider's Access email, in
+     addition to localStorage. The browser copy remains the working copy; KV
+     is the cross-device copy. A failed fetch or save is non-fatal — the app
+     keeps working on localStorage and never blocks on the server.
+   Xert OAuth tokens and the Intervals.icu API key are NEVER sent to KV. */
+var settingsStoreAvailable = false;
+/** Collects the settings that are safe to sync, from localStorage. The
+ * Intervals.icu API key and the Xert tokens are deliberately not included.
+ * @returns {{races: Array, wahoo: Array, wahooDone: Array, icuId: string, theme: string}} The settings object. */
+function collectSettings(){
+  return {
+    races: getRaces(),
+    wahoo: getWahooList(),
+    wahooDone: getWahooDone(),
+    icuId: (localStorage.getItem(LS.icuId) || "").trim(),
+    theme: currentTheme()
+  };
+}
+/** Applies a settings object (from the server) to localStorage, field by
+ * field. Only fields present in the object are overwritten, so an older or
+ * partial server copy never wipes a local value it does not carry.
+ * @param {Object} s - The settings object from the server. */
+function applySettings(s){
+  if (!s || typeof s !== "object") return;
+  if (Array.isArray(s.races)) localStorage.setItem(LS.races, JSON.stringify(s.races));
+  if (Array.isArray(s.wahoo)) localStorage.setItem(LS.wahoo, JSON.stringify(s.wahoo));
+  if (Array.isArray(s.wahooDone)) localStorage.setItem(LS.wahooDone, JSON.stringify(s.wahooDone));
+  if (typeof s.icuId === "string") localStorage.setItem(LS.icuId, s.icuId);
+  if (s.theme === "light" || s.theme === "dark") applyTheme(s.theme);
+}
+/** Fetches the stored settings from the server (GET /api/settings) and
+ * applies them. Non-fatal: any failure (no endpoint, no binding, network
+ * error) is swallowed and the app continues on localStorage. When the
+ * server has no settings yet, the local copy is uploaded so it becomes
+ * the seed for the next device.
+ * @returns {Promise<boolean>} Whether server settings were applied. */
+async function fetchServerSettings(){
+  var r = null;
+  try {
+    r = await fetch("/api/settings", {method: "GET", headers: {"Accept": "application/json"}});
+  } catch(e){ return false; }
+  if (!r || !r.ok) return false;
+  var j = null;
+  try { j = await r.json(); } catch(e){ return false; }
+  if (!j) return false;
+  settingsStoreAvailable = true;
+  if (j.settings && typeof j.settings === "object"){
+    applySettings(j.settings);
+    return true;
+  }
+  /* No settings stored yet — seed the server with the local copy so the
+     next device picks it up. A failed seed is non-fatal. */
+  if (j.settings === null) saveServerSettings();
+  return false;
+}
+/** Saves the current settings to the server (PUT /api/settings), in
+ * addition to localStorage. Non-fatal: any failure is swallowed. The
+ * localStorage copy is always the source of truth and is never blocked by
+ * a failed save.
+ * @returns {Promise<void>} */
+async function saveServerSettings(){
+  var body = null;
+  try { body = JSON.stringify(collectSettings()); } catch(e){ return; }
+  try {
+    var r = await fetch("/api/settings", {
+      method: "PUT",
+      headers: {"Content-Type": "application/json", "Accept": "application/json"},
+      body: body
+    });
+    if (r && r.ok) settingsStoreAvailable = true;
+  } catch(e){ /* non-fatal: localStorage still has the settings */ }
 }
 /** Startup: detects the Intervals.icu proxy, restores Settings, handles a sign-in return, updates the connection UI, and loads and renders the dashboard when connected.
  * @returns {Promise<void>}
@@ -2412,6 +2694,11 @@ async function init(){
   /* Detect the Intervals.icu proxy first, so Settings and the HRV watch
      know whether the API key lives in the Worker or in this browser. */
   await detectIcuProxy();
+  /* Pull the cross-device settings copy when the store is available. This
+     runs before restoreSettings so the form shows the server values, and
+     before loadAll so the data load uses them. A failed fetch is non-fatal
+     — the app continues on localStorage. */
+  await fetchServerSettings();
   restoreSettings();
   await handleAuthReturn();
   setConnUI();
