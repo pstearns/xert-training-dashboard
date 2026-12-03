@@ -24,10 +24,39 @@
   --bad:#a63a2e;
   --accent:#1f4e79;
   --accent-ink:#ffffff;
+  --track:#eee9dc;
+  --input-bg:#ffffff;
+  --on-ink:#ffffff;
+  --overlay:rgba(27,42,68,.45);
   --radius:10px;
+}
+/* Dark mode: the same ink-navy identity, darkened — a deep navy-charcoal
+   paper with soft off-white text. The bucket and status colours are the
+   same hues lightened just enough to read on dark, still muted, never neon. */
+[data-theme="dark"]{
+  --paper:#141a24;
+  --card:#1b2330;
+  --ink:#e8e6e1;
+  --ink-soft:#c3cdd9;
+  --muted:#8b98a8;
+  --line:#28323f;
+  --line-strong:#3a4757;
+  --low:#4aa897;
+  --high:#d19a3a;
+  --peak:#c96a5a;
+  --good:#4aa897;
+  --warn:#d19a3a;
+  --bad:#c96a5a;
+  --accent:#7fa8cc;
+  --accent-ink:#ffffff;
+  --track:#28323f;
+  --input-bg:#1b2330;
+  --on-ink:#141a24;
+  --overlay:rgba(0,0,0,.6);
 }
 *{box-sizing:border-box}
 html{color-scheme:light}
+html[data-theme="dark"]{color-scheme:dark}
 body{
   margin:0;
   background:var(--paper);
@@ -63,7 +92,7 @@ p{margin:0 0 10px}
 .dot.warn{background:var(--warn)}
 .dot.bad{background:var(--bad)}
 .btn{
-  appearance:none;border:1px solid var(--ink);background:var(--ink);color:#fff;
+  appearance:none;border:1px solid var(--ink);background:var(--ink);color:var(--on-ink);
   font:inherit;font-size:14px;font-weight:600;border-radius:8px;
   padding:9px 16px;cursor:pointer;
 }
@@ -100,7 +129,7 @@ p{margin:0 0 10px}
 .ring .rv{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:19px;font-weight:600}
 .ring .rl{font-size:12.5px;color:var(--muted)}
 .ring .rp{font-size:12px;color:var(--muted)}
-.bar{height:8px;background:#eee9dc;border-radius:99px;overflow:hidden}
+.bar{height:8px;background:var(--track);border-radius:99px;overflow:hidden}
 .bar>i{display:block;height:100%;border-radius:99px}
 .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--ink-soft);margin-top:8px}
 .sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
@@ -117,7 +146,7 @@ tr:last-child td{border-bottom:0}
 .badge.bad{color:var(--bad);border-color:var(--bad)}
 .heat{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
 .heat .cell{
-  aspect-ratio:1/1;border-radius:4px;background:#eee9dc;
+  aspect-ratio:1/1;border-radius:4px;background:var(--track);
   display:flex;align-items:center;justify-content:center;
   font-size:11px;color:var(--ink-soft);font-family:"IBM Plex Mono",ui-monospace,monospace;
 }
@@ -126,7 +155,7 @@ tr:last-child td{border-bottom:0}
 .heat .dow{font-size:11px;color:var(--muted);text-align:center;padding-bottom:2px}
 input[type=text],input[type=password],input[type=number],textarea,select{
   font:inherit;font-size:14.5px;color:var(--ink);
-  border:1px solid var(--line-strong);border-radius:8px;background:#fff;
+  border:1px solid var(--line-strong);border-radius:8px;background:var(--input-bg);
   padding:9px 11px;width:100%;
 }
 textarea{min-height:120px;font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:13px}
@@ -142,14 +171,14 @@ label{display:block;font-size:13px;font-weight:600;margin:12px 0 5px}
 .notice.good{border-left-color:var(--good)}
 .hidden{display:none!important}
 .modal-back{
-  position:fixed;inset:0;background:rgba(27,42,68,.45);
+  position:fixed;inset:0;background:var(--overlay);
   display:flex;align-items:center;justify-content:center;padding:20px;z-index:50;
 }
 .modal{background:var(--card);border-radius:12px;max-width:560px;width:100%;padding:22px;border:1px solid var(--line-strong)}
 .modal h2{margin-bottom:8px}
 .toast{
   position:fixed;left:50%;bottom:22px;transform:translateX(-50%);
-  background:var(--ink);color:#fff;border-radius:8px;padding:10px 16px;
+  background:var(--ink);color:var(--on-ink);border-radius:8px;padding:10px 16px;
   font-size:14px;z-index:60;max-width:90vw;
 }
 .sigbars{display:grid;gap:10px;margin-top:6px}
@@ -159,6 +188,18 @@ footer{margin-top:28px;font-size:12.5px;color:var(--muted)}
 hr.sep{border:0;border-top:1px solid var(--line);margin:18px 0}
 .stars{color:var(--high);letter-spacing:2px;font-size:17px}
 </style>
+<script>
+/* Set the colour theme before the page paints, so there is no flash of the
+   wrong theme on load. The choice is saved in localStorage; when nothing is
+   saved yet, the device's own light/dark preference is used. */
+(function(){
+  try {
+    var saved = localStorage.getItem("xert.theme");
+    var theme = saved || (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    if (theme === "dark") document.documentElement.setAttribute("data-theme", "dark");
+  } catch(e){}
+})();
+</script>
 </head>
 <body>
 <div class="wrap">
@@ -170,6 +211,7 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:18px 0}
     </div>
     <div class="spacer"></div>
     <span class="chip" id="connChip"><span class="dot" id="connDot"></span><span id="connText">Not connected</span></span>
+    <button class="btn ghost small" id="themeBtn">Dark mode</button>
     <button class="btn small" id="connectBtn">Connect to Xert</button>
     <button class="btn ghost small hidden" id="disconnectBtn">Disconnect</button>
   </header>
@@ -436,7 +478,8 @@ var LS = {
   icuId: "xert.icu_id",
   icuKey: "xert.icu_key",
   wahoo: "xert.wahoo_list",
-  wahooDone: "xert.wahoo_done"
+  wahooDone: "xert.wahoo_done",
+  theme: "xert.theme"
 };
 var SS = { verifier: "xert.code_verifier", state: "xert.state", pending: "xert.pending_auth" };
 
@@ -2093,10 +2136,39 @@ function renderAll(){
   $("optimizerBox").innerHTML = '<p class="small">Run it when you&rsquo;re ready — it previews three plans, which takes a few seconds.</p>' + optimizerForm();
   $("applyPlanBtn").disabled = true;
 }
+/* ---------------- Colour theme (light / dark) ----------------
+   The theme is set on <html data-theme="dark">. The <head> script already
+   applied the saved (or device) theme before first paint; this keeps the
+   toggle button in sync and lets the rider switch. The choice is saved in
+   localStorage and applies on the next visit too. */
+/** Returns the current theme ("light" or "dark").
+ * @returns {string} The current theme.
+ */
+function currentTheme(){
+  return document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+}
+/** Applies a theme, saves the choice, and updates the toggle button label.
+ * @param {string} theme - "light" or "dark".
+ */
+function applyTheme(theme){
+  if (theme === "dark") document.documentElement.setAttribute("data-theme", "dark");
+  else document.documentElement.removeAttribute("data-theme");
+  try { localStorage.setItem(LS.theme, theme); } catch(e){}
+  var b = $("themeBtn");
+  if (b) b.textContent = theme === "dark" ? "Light mode" : "Dark mode";
+}
+/** Switches between light and dark.
+ */
+function toggleTheme(){
+  applyTheme(currentTheme() === "dark" ? "light" : "dark");
+}
 /** Startup: detects the Intervals.icu proxy, restores Settings, handles a sign-in return, updates the connection UI, and loads and renders the dashboard when connected.
  * @returns {Promise<void>}
  */
 async function init(){
+  /* Sync the theme toggle with the theme the <head> script already applied. */
+  applyTheme(currentTheme());
+  $("themeBtn").addEventListener("click", toggleTheme);
   /* Detect the Intervals.icu proxy first, so Settings and the HRV watch
      know whether the API key lives in the Worker or in this browser. */
   await detectIcuProxy();
