@@ -13,8 +13,16 @@ and your confirmation first. Nothing is ever auto-adjusted.
 - **Buckets + Today** — one card under the Freshness strip: the buckets
   triangle (stacked concentric rings — Low outer, High middle, Peak inner —
   for Today, this week and this month) and today's prescription with a
-  matching Wahoo ride. A **Sick today** button marks the day sick and, with
-  your confirmation, sets today's targets to 0 (rest).
+  matching Wahoo ride. A **Sick today** button marks sick days, with a
+  "Sick from" date so past days can be marked too.
+
+Sick days are written into your platforms, not kept in the dashboard: each
+day gets a SICK calendar event in Intervals.icu (plus "Sick" in that day's
+wellness comment) and today is marked unavailable in Xert with its targets
+set to 0. Count the SICK events for days sick in a year, or exclude SICK
+dates from training. The dashboard keeps only a local mirror of the dates
+so the badge shows. Every write asks you to confirm first; Xert takes
+today or later only, so past days are recorded in Intervals.icu only.
 - **Fitness & form** — two lines for the last 12 weeks: threshold power
   (left watts axis) and weekly XSS (right XSS axis), plus a visual of your
   fitness signature (TP, HIE, PP, LTP) and your breakthrough count. The TP

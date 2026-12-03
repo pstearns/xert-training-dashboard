@@ -1,7 +1,7 @@
 /**
  * Intervals.icu API proxy — Cloudflare Pages Function.
  *
- * Serves the Xert Training Dashboard at `GET /api/intervals/*` on the same
+ * Serves the Xert Training Dashboard at `/api/intervals/*` on the same
  * origin. It holds the Intervals.icu API key as a Worker secret
  * (`INTERVALS_ICU_API_KEY`, set with `wrangler pages secret put`) and adds the
  * Authorization header server-side. A key the rider entered in Settings is
@@ -12,9 +12,16 @@
  *
  * This is for one person's private deployment (Peter's own instance, behind
  * Cloudflare Access). It is deliberately NOT an open proxy:
- *  - Only GET requests are accepted.
- *  - Only the two read endpoints the dashboard uses are forwarded:
- *    `athlete/{id}/wellness` and `athlete/{id}/activities`.
+ *  - Only the endpoints the dashboard uses are forwarded, and only the
+ *    methods it needs for each:
+ *      GET  athlete/{id}/wellness, athlete/{id}/activities,
+ *           athlete/{id}/events, athlete/{id}/wellness/{date}
+ *      POST athlete/{id}/events (sick-day SICK events only)
+ *      PUT  athlete/{id}/wellness/{date} (sick-day wellness comment only)
+ *      DELETE athlete/{id}/events/{eventId} (removing a sick-day event)
+ *    Anything else is refused, so this cannot be used as a general-purpose
+ *    proxy for Intervals.icu. Every write happens only after the rider
+ *    confirms it in the dashboard.
  *  - No CORS headers are set, so only pages on this same origin can call it.
  *    Another site cannot use this proxy with Peter's key.
  *  - The key is never logged, never returned, and never appears in an error.
@@ -39,16 +46,32 @@ export async function onRequest(context) {
     return json({ ok: true, mode: "proxy" });
   }
 
-  if (request.method !== "GET") {
-    return json({ error: "method_not_allowed", message: "Only GET is supported." }, 405);
+  if (request.method !== "GET" && request.method !== "POST" && request.method !== "PUT" && request.method !== "DELETE") {
+    return json({ error: "method_not_allowed", message: "Only GET, POST, PUT and DELETE are supported." }, 405);
   }
 
-  // Only the two read endpoints the dashboard needs. Anything else is refused
-  // so this cannot be used as a general-purpose proxy for Intervals.icu.
-  const allowed =
-    segments.length === 3 &&
-    segments[0] === "athlete" &&
-    (segments[2] === "wellness" || segments[2] === "activities");
+  // Only the endpoints the dashboard uses, with only the method each one
+  // needs. Anything else is refused so this cannot be used as a
+  // general-purpose proxy for Intervals.icu.
+  const isAthlete = segments.length >= 3 && segments[0] === "athlete" && !!segments[1];
+  const method = request.method;
+  let allowed = false;
+  if (isAthlete && method === "GET" && segments.length === 3) {
+    // athlete/{id}/wellness, /activities, /events (list)
+    allowed = segments[2] === "wellness" || segments[2] === "activities" || segments[2] === "events";
+  } else if (isAthlete && method === "GET" && segments.length === 4 && segments[2] === "wellness") {
+    // athlete/{id}/wellness/{date} (one day's wellness)
+    allowed = true;
+  } else if (isAthlete && method === "POST" && segments.length === 3 && segments[2] === "events") {
+    // athlete/{id}/events (create a SICK event)
+    allowed = true;
+  } else if (isAthlete && method === "PUT" && segments.length === 4 && segments[2] === "wellness") {
+    // athlete/{id}/wellness/{date} (sick-day comment)
+    allowed = true;
+  } else if (isAthlete && method === "DELETE" && segments.length === 4 && segments[2] === "events") {
+    // athlete/{id}/events/{eventId} (remove a SICK event)
+    allowed = true;
+  }
   if (!allowed) {
     return json({ error: "not_found", message: "That Intervals.icu path is not available through this proxy." }, 404);
   }
@@ -74,13 +97,15 @@ export async function onRequest(context) {
   let res;
   try {
     res = await fetch(upstream, {
-      method: "GET",
+      method: method,
       headers: {
         // Intervals.icu authenticates an API key as Basic auth with the
         // literal username "API_KEY".
         Authorization: "Basic " + btoa("API_KEY:" + apiKey),
         Accept: "application/json",
+        ...(method === "POST" || method === "PUT" ? { "Content-Type": "application/json" } : {}),
       },
+      ...(method === "POST" || method === "PUT" || method === "DELETE" ? { body: await request.text() } : {}),
     });
   } catch (e) {
     return json({ error: "upstream_error", message: "Could not reach Intervals.icu." }, 502);

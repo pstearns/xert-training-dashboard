@@ -178,7 +178,7 @@ tr:last-child td{border-bottom:0}
 .heat .cell.today{outline:2px solid var(--ink);outline-offset:1px}
 .heat .cell.empty{background:transparent}
 .heat .dow{font-size:11px;color:var(--muted);text-align:center;padding-bottom:2px}
-input[type=text],input[type=password],input[type=number],textarea,select{
+input[type=text],input[type=password],input[type=number],input[type=date],textarea,select{
   font:inherit;font-size:14.5px;color:var(--ink);
   border:1px solid var(--line-strong);border-radius:8px;background:var(--input-bg);
   padding:9px 11px;width:100%;
@@ -506,8 +506,9 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:18px 0}
    prescription with the best-matching Wahoo ride, the fitness signature and
    a fitness/form chart, a training calendar heatmap, the program in plain
    English, a program optimizer across your races, an HRV watch from
-   Intervals.icu, and a sick-day button that marks the day and, with your
-   confirmation, rests it.
+   Intervals.icu, and a sick-day button that marks the day sick — with your
+   confirmation it writes a SICK day into Intervals.icu (and rests today
+   in Xert), so sick days live in your platforms, not in the dashboard.
 
    How it connects
    ----------------
@@ -517,7 +518,9 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:18px 0}
    Only the /oauth/v2/ endpoints are called. See
    https://www.xertonline.com/API.html#personal-app
 
-   Intervals.icu: two modes, both read-only (wellness + activities).
+   Intervals.icu: two modes. Reads (wellness + activities) in both; sick-day
+   writes (SICK calendar events, wellness comments) too, only after you
+   confirm them in the dashboard.
    - Proxy mode: the app is deployed on Cloudflare and a same-origin Worker
      (functions/api/intervals) holds the API key as a secret. The browser
      can also send its own key from Settings (X-Intervals-Key header), which
@@ -1042,7 +1045,8 @@ var xertDelete = function(path){
 };
 
 /* ---------------- Intervals.icu client ----------------
-   Two modes, both read-only (wellness + activities):
+   Two modes, both read (wellness + activities) and write sick days
+   (SICK calendar events, wellness comments — confirm-only):
    - "proxy": the app is deployed on Cloudflare and a same-origin Worker
      (functions/api/intervals) holds the API key as a secret. The browser
      calls /api/intervals/... and only the athlete ID is needed from
@@ -1118,6 +1122,57 @@ async function icuFetch(path){
   if (r2.status === 401) throw new Error("Intervals.icu refused the API key. Check the athlete ID and key in Settings.");
   if (!r2.ok) throw new Error("Intervals.icu returned HTTP " + r2.status + ".");
   return r2.json();
+}
+/** Calls one Intervals.icu API path with any method (GET, POST, PUT,
+ * DELETE). Used only for the sick-day writes: creating and deleting SICK
+ * calendar events, and reading/writing one day's wellness comment. Same
+ * two modes as icuFetch (proxy, then direct). Returns the parsed JSON
+ * (null for 204 No Content). Throws a plain-words Error with a `status`
+ * property (404 for a missing day/event) on failure.
+ * @param {string} path - The API path, including any query string.
+ * @param {string} method - The HTTP method.
+ * @param {Object|null} [body] - The JSON body (null for no body).
+ * @returns {Promise<Object|null>} The parsed JSON response.
+ */
+async function icuRequest(path, method, body){
+  var headers = {"Accept": "application/json"};
+  if (body != null) headers["Content-Type"] = "application/json";
+  var r;
+  if (icuMode === "proxy"){
+    var storedKey = icuCreds().key;
+    if (storedKey) headers["X-Intervals-Key"] = storedKey;
+    r = await fetch(ICU_PROXY_PATH + path, {method: method, headers: headers, body: body == null ? null : JSON.stringify(body)});
+    if (r.status === 503){
+      var j503 = null;
+      try { j503 = await r.json(); } catch(e){}
+      throw new Error((j503 && j503.message) || "The Intervals.icu proxy is up but no API key is set. Enter the key in Settings, or set the INTERVALS_ICU_API_KEY secret on the Cloudflare Worker (see README), then refresh.");
+    }
+  } else {
+    var c = icuCreds();
+    if (!c.id || !c.key) throw new Error("Add Intervals.icu in Settings to turn this on.");
+    headers["Authorization"] = "Basic " + btoa("API_KEY:" + c.key);
+    r = await fetch(ICU_BASE + path, {method: method, headers: headers, body: body == null ? null : JSON.stringify(body)});
+  }
+  if (r.status === 401) throw new Error("Intervals.icu refused the API key. Check the key in Settings or the INTERVALS_ICU_API_KEY secret on the Cloudflare Worker.");
+  if (!r.ok){
+    var err = new Error("Intervals.icu returned HTTP " + r.status + ".");
+    err.status = r.status;
+    throw err;
+  }
+  if (r.status === 204) return null;
+  return r.json();
+}
+/** Reads one day's Intervals.icu wellness record (for its comment).
+ * @param {string} date - The ISO date.
+ * @returns {Promise<Object|null>} The wellness record, or null when there is none.
+ */
+async function icuGetWellnessDay(date){
+  try {
+    return await icuRequest("/athlete/" + encodeURIComponent(icuCreds().id) + "/wellness/" + date, "GET", null);
+  } catch(e){
+    if (e.status === 404) return null;
+    throw e;
+  }
 }
 /** Loads Intervals.icu wellness rows (HRV, resting HR, sleep) for the last N days.
  * @param {number} [days=60] - How many days back to load.
@@ -2285,9 +2340,14 @@ function workoutPath(w){
   return w.path || w.workout_path || w.workout_id || w.id || null;
 }
 /* ---------------- Sick day ----------------
-   Xert has no "sick" status, so a sick day is a local flag (a list of dates)
-   plus, only with confirmation, a targets override to 0 (rest). The flag
-   syncs via KV like the rest of Settings; no health details are stored. */
+   The dashboard is NOT the record for sick days — Intervals.icu is. With
+   confirmation, marking sick writes a SICK calendar event (Intervals.icu's
+   own category) plus "Sick" in the day's wellness comment for each day from
+   the chosen start date through today, and rests today in Xert (targets to
+   0, day unavailable). Clearing removes the record from the platforms too.
+   The local flag (a list of dates, synced via KV) is only a mirror so the
+   badge shows without re-reading Intervals.icu. No health details are
+   stored beyond the dates and the word "Sick". */
 /** Returns the saved sick-day dates (ISO, e.g. "2026-12-03").
  * @returns {Array<string>} The sick dates. */
 function getSickDays(){
@@ -2298,41 +2358,160 @@ function getSickDays(){
 function isSickToday(){
   return getSickDays().indexOf(isoDay(new Date())) >= 0;
 }
-/** Marks or clears today as sick, and syncs it.
- * @param {boolean} sick - Whether today is sick. */
-function setSickToday(sick){
-  var d = getSickDays(), today = isoDay(new Date()), i = d.indexOf(today);
-  if (sick && i < 0) d.push(today);
-  if (!sick && i >= 0) d.splice(i, 1);
+/** Marks or clears the given dates as sick (local mirror flag only), and syncs it.
+ * @param {Array<string>} dates - The ISO dates.
+ * @param {boolean} sick - Whether the dates are sick. */
+function setSickDates(dates, sick){
+  var d = getSickDays();
+  dates.forEach(function(day){
+    var i = d.indexOf(day);
+    if (sick && i < 0) d.push(day);
+    if (!sick && i >= 0) d.splice(i, 1);
+  });
   localStorage.setItem(LS.sick, JSON.stringify(d));
   saveServerSettings();
 }
-/** The "Sick today" button: marks today sick, then offers (confirm only)
- * to set today's Xert targets to 0 (rest). When already sick, offers to
- * clear the day and put today's targets back to the plan. */
+/** The dates from a start date through today, inclusive. A missing or
+ * future start date means today only; more than 30 days back is clamped
+ * to the last 30 days.
+ * @param {string} from - The ISO start date.
+ * @returns {Array<string>} The ISO dates, oldest first.
+ */
+function sickDateRange(from){
+  var today = isoDay(new Date());
+  var start = (/^\d{4}-\d{2}-\d{2}$/.test(from || "") && from <= today) ? from : today;
+  var earliest = isoDay(addDays(new Date(), -29));
+  if (start < earliest) start = earliest;
+  var out = [], d = parseDay(start);
+  while (isoDay(d) <= today){ out.push(isoDay(d)); d = addDays(d, 1); }
+  return out;
+}
+/** Writes "Sick" into one day's Intervals.icu wellness comment. The
+ * existing comment is read first and kept: "Sick" is appended after it
+ * ("old comment | Sick") instead of overwriting it.
+ * @param {string} date - The ISO date.
+ * @returns {Promise<void>}
+ */
+async function writeSickWellness(date){
+  var cur = null;
+  try { cur = await icuGetWellnessDay(date); } catch(e){ cur = null; }
+  var c = (cur && cur.comments) || "";
+  if (c === "Sick" || c.slice(-7) === " | Sick") return; // already marked
+  var next = c ? c + " | Sick" : "Sick";
+  await icuRequest("/athlete/" + encodeURIComponent(icuCreds().id) + "/wellness/" + date, "PUT", {comments: next});
+}
+/** Writes each date in the range into Intervals.icu: a SICK calendar event
+ * (one per day, skipped when one already exists for that date, so marking
+ * twice never duplicates) plus the wellness comment. A failure on one day
+ * does not stop the rest.
+ * @param {Array<string>} dates - The ISO dates.
+ * @returns {Promise<string>} A short summary of what was written.
+ */
+async function writeSickRangeToIcu(dates){
+  var id = icuCreds().id;
+  var existing = {};
+  try {
+    var evs = await icuFetch("/athlete/" + encodeURIComponent(id) + "/events?oldest=" + dates[0] + "&newest=" + dates[dates.length - 1] + "&category=SICK");
+    (Array.isArray(evs) ? evs : []).forEach(function(e){
+      if (e.start_date_local) existing[String(e.start_date_local).slice(0, 10)] = true;
+    });
+  } catch(e){ /* listing failed — create anyway; a duplicate is harmless */ }
+  var written = 0, failed = [];
+  for (var i = 0; i < dates.length; i++){
+    try {
+      if (!existing[dates[i]]) await icuRequest("/athlete/" + encodeURIComponent(id) + "/events", "POST", {start_date_local: dates[i], name: "Sick", category: "SICK"});
+      await writeSickWellness(dates[i]);
+      written++;
+    } catch(e){ failed.push(dates[i]); }
+  }
+  if (!written) return "Couldn’t write any sick days to Intervals.icu.";
+  var sum = "Wrote " + written + (written === 1 ? " sick day" : " sick days") + " to Intervals.icu.";
+  if (failed.length) sum += " " + failed.length + " failed (" + failed.join(", ") + ").";
+  return sum;
+}
+/** Removes one sick day from Intervals.icu: deletes the day's SICK event
+ * (found by listing that date's SICK events) and takes "Sick" back out of
+ * the wellness comment — only when the comment is exactly "Sick" or ends
+ * with " | Sick", so an unrelated comment is never wiped.
+ * @param {string} date - The ISO date.
+ * @returns {Promise<string>} A short summary of what was removed.
+ */
+async function clearSickFromIcu(date){
+  var id = icuCreds().id, removed = 0, commentLeft = false;
+  try {
+    var evs = await icuFetch("/athlete/" + encodeURIComponent(id) + "/events?oldest=" + date + "&newest=" + date + "&category=SICK");
+    var list = Array.isArray(evs) ? evs : [];
+    for (var i = 0; i < list.length; i++){
+      if (!list[i].id) continue;
+      try { await icuRequest("/athlete/" + encodeURIComponent(id) + "/events/" + list[i].id, "DELETE", null); removed++; }
+      catch(e){ /* keep going — the comment is still cleared below */ }
+    }
+  } catch(e){ /* listing failed — the comment is still cleared below */ }
+  try {
+    var cur = await icuGetWellnessDay(date);
+    var c = (cur && cur.comments) || "";
+    if (c === "Sick") await icuRequest("/athlete/" + encodeURIComponent(id) + "/wellness/" + date, "PUT", {comments: null});
+    else if (c.slice(-7) === " | Sick") await icuRequest("/athlete/" + encodeURIComponent(id) + "/wellness/" + date, "PUT", {comments: c.slice(0, -7)});
+  } catch(e){ commentLeft = true; }
+  var sum = removed ? "Removed the SICK day from Intervals.icu." : "No SICK event found in Intervals.icu for today.";
+  if (commentLeft) sum += " The “Sick” note is still there — clear it in Intervals.icu.";
+  return sum;
+}
+/** The "Sick today" button. When today isn't sick, it asks for a start date
+ * ("Sick from", today by default) and, on confirm, writes a SICK day into
+ * Intervals.icu for each day from that date through today, and rests today
+ * in Xert (targets to 0, day unavailable). Xert takes today or later only,
+ * so past days are recorded in Intervals.icu only. When today is already
+ * sick, it offers to clear today from the platforms too. Nothing is
+ * written without the confirm. */
 function sickFlow(){
+  var today = isoDay(new Date());
   if (!isSickToday()){
-    setSickToday(true);
-    renderToday(); renderHrv();
-    showConfirm("Sick today?",
-      '<p>You’re marked sick for today. Set today’s Xert targets to 0 (rest)?</p><p class="small">Only today changes. Tomorrow goes back to the plan.</p>',
-      "Yes, rest today",
+    var icuLine = icuReady()
+      ? '<p>Writes a SICK day into Intervals.icu for each day from the date below through today.</p>'
+      : '<p class="small">Intervals.icu isn’t connected, so nothing is written there — add it in Settings to record sick days there.</p>';
+    showConfirm("Mark sick?",
+      '<label for="sickFrom">Sick from</label><input type="date" id="sickFrom" value="' + today + '" max="' + today + '">'
+      + icuLine
+      + '<p>Today also goes to rest in Xert: targets to 0, day unavailable.</p>',
+      "Yes, mark sick",
       async function(){
+        var from = ($("sickFrom") && $("sickFrom").value) || today;
+        var dates = sickDateRange(from);
+        setSickDates(dates, true);
+        renderToday(); renderHrv();
+        var notes = [];
+        if (icuReady()){
+          try { notes.push(await writeSickRangeToIcu(dates)); }
+          catch(e){ notes.push("Couldn’t write to Intervals.icu: " + e.message); }
+        } else {
+          notes.push("Intervals.icu isn’t connected — nothing written there.");
+        }
         try {
           await xertPost("/oauth/v2/training/targets", {target_xss: {low: 0, high: 0, peak: 0}});
-          toast("Today’s targets set to rest.");
-          await loadAll(); renderAll();
-        } catch(e){ toast("Couldn’t set today’s targets: " + e.message, 6000); }
+          await xertFetch("/oauth/v2/calendar/availability", {method: "POST", form: true, body: "date=" + today + "&available=false"});
+          notes.push("Today is rest in Xert.");
+        } catch(e){ notes.push("Couldn’t rest today in Xert: " + e.message); }
+        toast(notes.join(" "), 7000);
+        await loadAll(); renderAll();
       });
   } else {
     showConfirm("Feeling better?",
-      '<p>Clear the sick day and put today’s targets back to the plan?</p>',
+      '<p>Clear today’s sick day? This removes the SICK event and the “Sick” note from Intervals.icu, and puts today’s Xert targets and availability back to the plan.</p>',
       "Yes, clear it",
       async function(){
-        setSickToday(false);
+        setSickDates([today], false);
+        var notes = [];
+        if (icuReady()){
+          try { notes.push(await clearSickFromIcu(today)); }
+          catch(e){ notes.push("Couldn’t clear Intervals.icu: " + e.message); }
+        }
         try { await xertDelete("/oauth/v2/training/targets"); }
-        catch(e){ if (e.status !== 404) toast("Couldn’t remove the targets override: " + e.message, 6000); }
-        toast("Sick day cleared.");
+        catch(e){ if (e.status !== 404) notes.push("Couldn’t remove the targets override: " + e.message); }
+        try {
+          await xertFetch("/oauth/v2/calendar/availability", {method: "POST", form: true, body: "date=" + today + "&reset=true"});
+        } catch(e){ notes.push("Couldn’t restore today’s availability in Xert: " + e.message); }
+        toast(notes.length ? notes.join(" ") : "Sick day cleared.", 7000);
         await loadAll(); renderAll();
       });
   }
