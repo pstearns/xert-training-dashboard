@@ -192,6 +192,12 @@ Or in the dashboard: Workers & Pages → xert-training-dashboard →
 Settings → Environment variables → Add variable → name
 `INTERVALS_ICU_API_KEY`, value your key, type **Secret (encrypt)**.
 
+After you add or change the secret, redeploy the project — Pages binds
+secrets at deploy time, so the running Worker does not see a secret added
+after its deployment. Pushing any commit to `main` triggers an automatic
+redeploy (the project is connected to GitHub), or use Retry deployment on
+the latest deployment in the dashboard.
+
 Without the secret the proxy answers 503 and the dashboard falls back to
 asking for the key in Settings (direct-browser mode). With it set, the app
 detects the proxy at startup and the key never enters the browser.
