@@ -1,0 +1,2072 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Xert Training Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#f6f4ef;
+  --card:#fffdf8;
+  --ink:#1b2a44;
+  --ink-soft:#3a4a63;
+  --muted:#6b7686;
+  --line:#e3ded2;
+  --line-strong:#cfc8b8;
+  --low:#2e7d6b;
+  --high:#b7791f;
+  --peak:#a63a2e;
+  --good:#256b5e;
+  --warn:#b7791f;
+  --bad:#a63a2e;
+  --accent:#1f4e79;
+  --accent-ink:#ffffff;
+  --radius:10px;
+}
+*{box-sizing:border-box}
+html{color-scheme:light}
+body{
+  margin:0;
+  background:var(--paper);
+  color:var(--ink);
+  font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  font-size:16px;
+  line-height:1.5;
+  -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+a{color:var(--accent)}
+h1,h2,h3{line-height:1.2;margin:0}
+h2{font-size:19px;font-weight:700;letter-spacing:-.01em}
+h3{font-size:15px;font-weight:600}
+p{margin:0 0 10px}
+.small{font-size:13px;color:var(--muted)}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px 64px}
+.topbar{
+  display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+  padding:18px 0 14px;border-bottom:2px solid var(--ink);
+  margin-bottom:20px;
+}
+.topbar .brand{font-size:22px;font-weight:700;letter-spacing:-.02em}
+.topbar .sub{font-size:13px;color:var(--muted)}
+.topbar .spacer{flex:1}
+.chip{
+  display:inline-flex;align-items:center;gap:6px;
+  border:1px solid var(--line-strong);border-radius:999px;
+  padding:3px 10px;font-size:12.5px;background:var(--card);color:var(--ink-soft);
+}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted);display:inline-block}
+.dot.on{background:var(--good)}
+.dot.warn{background:var(--warn)}
+.dot.bad{background:var(--bad)}
+.btn{
+  appearance:none;border:1px solid var(--ink);background:var(--ink);color:#fff;
+  font:inherit;font-size:14px;font-weight:600;border-radius:8px;
+  padding:9px 16px;cursor:pointer;
+}
+.btn:hover{opacity:.92}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line-strong)}
+.btn.ghost:hover{border-color:var(--ink)}
+.btn.small{padding:6px 11px;font-size:13px}
+.btn.danger{background:var(--bad);border-color:var(--bad)}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.grid{display:grid;gap:16px}
+.grid.two{grid-template-columns:1fr 1fr}
+.grid.three{grid-template-columns:repeat(3,1fr)}
+@media (max-width:820px){.grid.two,.grid.three{grid-template-columns:1fr}}
+.card{
+  background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  padding:18px 20px;
+}
+.card h2{margin-bottom:4px}
+.card .lede{color:var(--muted);font-size:14px;margin-bottom:12px}
+.hero{
+  display:grid;grid-template-columns:1.5fr 1fr;gap:16px;
+}
+@media (max-width:820px){.hero{grid-template-columns:1fr}}
+.stat-row{display:flex;gap:22px;flex-wrap:wrap;margin:10px 0 4px}
+.stat .num{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:26px;font-weight:600;line-height:1.1}
+.stat .lbl{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--line);font-size:14.5px}
+.kv:last-child{border-bottom:0}
+.kv b{font-weight:600}
+.rings{display:flex;gap:18px;flex-wrap:wrap;justify-content:space-around}
+.ring{text-align:center;min-width:110px}
+.ring svg{display:block;margin:0 auto}
+.ring .rv{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:19px;font-weight:600}
+.ring .rl{font-size:12.5px;color:var(--muted)}
+.ring .rp{font-size:12px;color:var(--muted)}
+.bar{height:8px;background:#eee9dc;border-radius:99px;overflow:hidden}
+.bar>i{display:block;height:100%;border-radius:99px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--ink-soft);margin-top:8px}
+.sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+tr:last-child td{border-bottom:0}
+.badge{
+  display:inline-block;font-size:12px;font-weight:600;border-radius:999px;
+  padding:2px 9px;border:1px solid var(--line-strong);color:var(--ink-soft);
+}
+.badge.good{color:var(--good);border-color:var(--good)}
+.badge.warn{color:var(--warn);border-color:var(--warn)}
+.badge.bad{color:var(--bad);border-color:var(--bad)}
+.heat{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.heat .cell{
+  aspect-ratio:1/1;border-radius:4px;background:#eee9dc;
+  display:flex;align-items:center;justify-content:center;
+  font-size:11px;color:var(--ink-soft);font-family:"IBM Plex Mono",ui-monospace,monospace;
+}
+.heat .cell.today{outline:2px solid var(--ink);outline-offset:1px}
+.heat .cell.empty{background:transparent}
+.heat .dow{font-size:11px;color:var(--muted);text-align:center;padding-bottom:2px}
+input[type=text],input[type=password],input[type=number],textarea,select{
+  font:inherit;font-size:14.5px;color:var(--ink);
+  border:1px solid var(--line-strong);border-radius:8px;background:#fff;
+  padding:9px 11px;width:100%;
+}
+textarea{min-height:120px;font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:13px}
+label{display:block;font-size:13px;font-weight:600;margin:12px 0 5px}
+.fieldrow{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:820px){.fieldrow{grid-template-columns:1fr}}
+.notice{
+  border:1px solid var(--line-strong);border-left:4px solid var(--accent);
+  background:var(--card);border-radius:8px;padding:12px 14px;font-size:14.5px;margin:12px 0;
+}
+.notice.warn{border-left-color:var(--warn)}
+.notice.bad{border-left-color:var(--bad)}
+.notice.good{border-left-color:var(--good)}
+.hidden{display:none!important}
+.modal-back{
+  position:fixed;inset:0;background:rgba(27,42,68,.45);
+  display:flex;align-items:center;justify-content:center;padding:20px;z-index:50;
+}
+.modal{background:var(--card);border-radius:12px;max-width:560px;width:100%;padding:22px;border:1px solid var(--line-strong)}
+.modal h2{margin-bottom:8px}
+.toast{
+  position:fixed;left:50%;bottom:22px;transform:translateX(-50%);
+  background:var(--ink);color:#fff;border-radius:8px;padding:10px 16px;
+  font-size:14px;z-index:60;max-width:90vw;
+}
+.sigbars{display:grid;gap:10px;margin-top:6px}
+.sigbar{display:grid;grid-template-columns:86px 1fr 74px;gap:10px;align-items:center;font-size:14px}
+.sigbar .val{text-align:right;font-family:"IBM Plex Mono",ui-monospace,monospace;font-weight:600}
+footer{margin-top:28px;font-size:12.5px;color:var(--muted)}
+hr.sep{border:0;border-top:1px solid var(--line);margin:18px 0}
+.stars{color:var(--high);letter-spacing:2px;font-size:17px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="topbar">
+    <div>
+      <div class="brand">Xert Training Dashboard</div>
+      <div class="sub">Prescribed · Done · Where you are</div>
+    </div>
+    <div class="spacer"></div>
+    <span class="chip" id="connChip"><span class="dot" id="connDot"></span><span id="connText">Not connected</span></span>
+    <button class="btn small" id="connectBtn">Connect to Xert</button>
+    <button class="btn ghost small hidden" id="disconnectBtn">Disconnect</button>
+  </header>
+
+  <!-- Empty / connect state -->
+  <section id="emptyState" class="card">
+    <h2>Your training, in one place</h2>
+    <p class="lede">Connect Xert and this dashboard shows what was prescribed, what you&rsquo;ve done, and where you are &mdash; weekly and monthly buckets, today&rsquo;s prescription with a matching Wahoo ride, your program in plain English, and an HRV watch that suggests backing off when you&rsquo;re run down. It never changes anything in Xert without asking you first.</p>
+    <div class="btnrow">
+      <button class="btn" id="connectBtn2">Connect to Xert</button>
+      <button class="btn ghost" id="howBtn">How this connects</button>
+    </div>
+    <div id="howBox" class="notice hidden">
+      <b>How it connects.</b> This is a local web page. It signs you in to Xert with your own My App
+      (Client ID <span class="mono">xa_dad0ba2727f34acd78b0a5ae00f1b663</span>) using OAuth with PKCE &mdash; no secret, no password stored here.
+      Xert sends your browser back to this page with a one-time code, which is exchanged for a token kept only in this browser.
+      The app asks for read access to your training, workouts, activities and calendar, plus write access so it can propose
+      plan changes, replace a workout, or send a workout to Garmin / Wahoo / Zwift &mdash; always with a preview and your confirmation first.
+      If sign-in fails with <span class="mono">invalid_scope</span>, open Xert &rarr; Integrations &rarr; My App &rarr; My App Info and choose the
+      fuller &ldquo;What it may do&rdquo; preset, so the app may use <span class="mono">plan:write</span> and <span class="mono">devices:write</span>.
+    </div>
+    <div id="authError" class="notice bad hidden"></div>
+  </section>
+
+  <!-- Dashboard (hidden until connected) -->
+  <main id="dashboard" class="hidden">
+    <div id="loadError" class="notice bad hidden"></div>
+    <div id="scopeNote" class="notice warn hidden"></div>
+
+    <div class="hero">
+      <section class="card" id="todayCard">
+        <h2>Today</h2>
+        <p class="lede" id="todayDate"></p>
+        <div class="stat-row">
+          <div class="stat"><div class="num" id="todayXss">—</div><div class="lbl">XSS target</div></div>
+          <div class="stat"><div class="num" id="todayFresh">—</div><div class="lbl">Freshness</div></div>
+          <div class="stat"><div class="num" id="todayStars">—</div><div class="lbl">Training status</div></div>
+        </div>
+        <div id="todayRings" class="rings" style="margin-top:6px"></div>
+        <hr class="sep">
+        <div id="wotdBox"></div>
+        <hr class="sep">
+        <h3>Today&rsquo;s Wahoo ride</h3>
+        <div id="wahooMatch"></div>
+        <div id="wahooAlts" class="small" style="margin-top:6px"></div>
+        <hr class="sep">
+        <h3>Xert&rsquo;s suggestions for today</h3>
+        <div id="suggestionsBox" class="small">Loading&hellip;</div>
+        <hr class="sep">
+        <div class="btnrow">
+          <button class="btn ghost small" id="overrideTargetsBtn">Change today&rsquo;s targets</button>
+          <button class="btn ghost small" id="replaceWorkoutBtn">Replace today&rsquo;s workout</button>
+          <button class="btn ghost small" id="sendWorkoutBtn">Send workout to Garmin / Wahoo / Zwift</button>
+        </div>
+      </section>
+
+      <section class="card" id="sigCard">
+        <h2>Your signature</h2>
+        <p class="lede" id="sigUpdated"></p>
+        <div class="sigbars" id="sigBars"></div>
+        <hr class="sep">
+        <div class="kv"><span>Threshold power (TP)</span><b class="mono" id="sigTp">—</b></div>
+        <div class="kv"><span>High intensity energy (HIE)</span><b class="mono" id="sigHie">—</b></div>
+        <div class="kv"><span>Peak power (PP)</span><b class="mono" id="sigPp">—</b></div>
+        <div class="kv"><span>Lower threshold (LTP)</span><b class="mono" id="sigLtp">—</b></div>
+        <div class="kv"><span>Breakthroughs (last 90 days)</span><b class="mono" id="sigBreak">—</b></div>
+      </section>
+    </div>
+
+    <div class="grid two" style="margin-top:16px">
+      <section class="card">
+        <h2>This week&rsquo;s buckets</h2>
+        <p class="lede" id="weekRange"></p>
+        <div id="weekRings" class="rings"></div>
+        <div id="weekTotals" style="margin-top:12px"></div>
+        <p id="weekRead" style="margin-top:12px"></p>
+      </section>
+      <section class="card">
+        <h2>This month&rsquo;s buckets</h2>
+        <p class="lede" id="monthRange"></p>
+        <div id="monthRings" class="rings"></div>
+        <div id="monthTotals" style="margin-top:12px"></div>
+        <p id="monthRead" style="margin-top:12px"></p>
+      </section>
+    </div>
+
+    <div class="grid two" style="margin-top:16px">
+      <section class="card">
+        <h2>Fitness &amp; form</h2>
+        <p class="lede">Threshold power and training load, last 12 weeks.</p>
+        <div id="fitnessChart"></div>
+        <div class="legend">
+          <span><span class="sw" style="background:var(--accent)"></span>Threshold power (W)</span>
+          <span><span class="sw" style="background:var(--high)"></span>Training load (XSS / week)</span>
+        </div>
+        <p class="small" id="fitnessRead" style="margin-top:10px"></p>
+      </section>
+      <section class="card">
+        <h2>Training calendar</h2>
+        <p class="lede" id="heatMonth"></p>
+        <div id="heatmap"></div>
+        <div class="legend"><span>Shade = XSS that day. Darker = more strain.</span></div>
+        <hr class="sep">
+        <h3>Walking, alongside cycling</h3>
+        <div id="walkingBox" class="small">Loading&hellip;</div>
+      </section>
+    </div>
+
+    <div class="grid two" style="margin-top:16px">
+      <section class="card" id="hrvCard">
+        <h2>HRV watch</h2>
+        <p class="lede">From Intervals.icu &mdash; overnight HRV, resting heart rate and sleep. Green means train as planned. Yellow means ease off. Red means rest, or a short easy spin.</p>
+        <div id="hrvBody"><p class="small">Add your Intervals.icu athlete ID and API key in Settings below to turn the HRV watch on.</p></div>
+        <div id="hrvPropose" style="margin-top:12px"></div>
+      </section>
+      <section class="card">
+        <h2>Your program, in plain English</h2>
+        <p class="lede">What you&rsquo;re training for, how it&rsquo;s going, and what&rsquo;s next &mdash; no jargon.</p>
+        <div id="programPlain"><p class="small">Loading&hellip;</p></div>
+      </section>
+    </div>
+
+    <section class="card" style="margin-top:16px">
+      <h2>Program optimizer &mdash; which race program gets you furthest?</h2>
+      <p class="lede">Compares your three 2027 race programs with Xert&rsquo;s Forecast AI preview, and tells you which one best improves everything &mdash; not just one race &mdash; and whether it&rsquo;s actually achievable. It only previews; nothing is created until you say so.</p>
+      <div id="optimizerBox"><p class="small">Run it when you&rsquo;re ready &mdash; it previews three plans, which takes a few seconds.</p></div>
+      <div class="btnrow" style="margin-top:10px">
+        <button class="btn" id="runOptimizerBtn">Compare the three programs</button>
+        <button class="btn ghost" id="applyPlanBtn" disabled>Use the recommended program</button>
+      </div>
+      <p class="small" id="optimizerNote" style="margin-top:8px"></p>
+    </section>
+
+    <section class="card" style="margin-top:16px">
+      <h2>Settings</h2>
+      <p class="lede" id="settingsLede">Intervals.icu and your Wahoo ride list live only in this browser. Nothing here is sent anywhere except to Xert and Intervals.icu when you load data.</p>
+      <div class="fieldrow">
+        <div>
+          <label for="icuId">Intervals.icu athlete ID</label>
+          <input type="text" id="icuId" placeholder="e.g. i123456" autocomplete="off">
+          <label for="icuKey">Intervals.icu API key</label>
+          <input type="password" id="icuKey" placeholder="API key from your Intervals.icu account page" autocomplete="off">
+          <div class="btnrow" style="margin-top:10px">
+            <button class="btn ghost small" id="saveIcuBtn">Save Intervals.icu details</button>
+            <button class="btn ghost small" id="clearIcuBtn">Clear</button>
+          </div>
+          <p class="small" id="icuStatus" style="margin-top:8px"></p>
+        </div>
+        <div>
+          <label for="wahooList">Your Wahoo / SYSTM rides</label>
+          <textarea id="wahooList" placeholder="One ride per line: Name | 60 min | threshold&#10;Example:&#10;The Chores | 58 min | threshold&#10;Long Scream | 64 min | endurance&#10;Nine Hammers | 59 min | VO2"></textarea>
+          <p class="small">Paste just the short list that matters &mdash; the rides in your current SYSTM plan calendar plus favourites you actually ride. One line per ride: name, duration, focus. This is the pool the dashboard picks an <i>undone</i> ride from for each day&rsquo;s prescription. Don&rsquo;t paste the whole ~352-workout catalogue; there&rsquo;s no bulk export for it.</p>
+          <div class="btnrow" style="margin-top:6px">
+            <button class="btn ghost small" id="saveWahooBtn">Save Wahoo list</button>
+            <span class="small" id="wahooCount"></span>
+          </div>
+        </div>
+      </div>
+      <hr class="sep">
+      <div class="btnrow">
+        <button class="btn ghost small" id="refreshBtn">Refresh data</button>
+        <span class="small" id="lastUpdated"></span>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    Built for one rider&rsquo;s own Xert data. Tokens stay in this browser. Every change to your Xert plan, workouts or targets is previewed and confirmed by you first &mdash; nothing is auto-adjusted.
+    <br>XSS = Xert Strain Score (Low = endurance, High = around threshold, Peak = short hard efforts). MPA = Maximal Power Available. TP = Threshold Power. HIE = High Intensity Energy.
+  </footer>
+</div>
+
+<!-- Confirm modal -->
+<div id="modalBack" class="modal-back hidden">
+  <div class="modal" role="dialog" aria-modal="true">
+    <h2 id="modalTitle">Confirm</h2>
+    <div id="modalBody" style="font-size:14.5px"></div>
+    <div class="btnrow" style="margin-top:16px">
+      <button class="btn" id="modalConfirm">Yes, do it</button>
+      <button class="btn ghost" id="modalCancel">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script>
+"use strict";
+/* ============================================================================
+   Xert Training Dashboard — a local web app for one rider's Xert data.
+   Single page (HTML + CSS + JavaScript), no build step, no npm packages,
+   no frameworks. Open it on localhost and it signs you in to Xert.
+
+   What it shows
+   -------------
+   Weekly and monthly Low / High / Peak buckets (prescribed vs done), today's
+   prescription with the best-matching Wahoo ride, the fitness signature and
+   a fitness/form chart, a training calendar heatmap, the program in plain
+   English, a program optimizer across three 2027 races, an HRV watch from
+   Intervals.icu, and walking counted alongside cycling.
+
+   How it connects
+   ----------------
+   Xert: OAuth 2.0 Authorization Code flow with PKCE (S256), public client
+   (My App, Client ID xa_dad0ba2727f34acd78b0a5ae00f1b663) — no secret, no
+   password stored here. Tokens live only in this browser (localStorage).
+   Only the /oauth/v2/ endpoints are called. See
+   https://www.xertonline.com/API.html#personal-app
+
+   Intervals.icu: two modes, both read-only (wellness + activities).
+   - Proxy mode: the app is deployed on Cloudflare and a same-origin Worker
+     (functions/api/intervals) holds the API key as a secret; the browser
+     never sees the key. Detected automatically at startup.
+   - Direct mode: the browser calls Intervals.icu with Basic auth using the
+     athlete ID + API key the rider entered in Settings. This is the default,
+     so the public repo works out of the box with no deployment.
+
+   Security model
+   --------------
+   There is no backend and no server that stores user data. Tokens, the
+   Intervals.icu key (direct mode only) and the Wahoo list live only in the
+   rider's own browser. The Xert Client ID is a public client ID — it can
+   only connect this rider's own Xert account. Every change (creating or
+   adapting a plan, replacing a workout, overriding today's targets, sending
+   a workout to Garmin / Wahoo / Zwift) runs a preview first and asks the
+   rider to confirm; nothing is ever auto-adjusted.
+
+   Conventions
+   -----------
+   - Plain words in the UI: API errors are translated to messages the rider
+     can act on (see plainApiError / plainTokenError).
+   - Dates are local days (YYYY-MM-DD); weeks start on Monday.
+   - XSS is split Low / High / Peak everywhere, matching Xert.
+   - All user-controlled values rendered with innerHTML go through esc().
+   ============================================================================ */
+
+/* ---------------- Config ---------------- */
+var XERT_BASE = "https://www.xertonline.com";
+/* Your Xert My App Client ID (public client, OAuth + PKCE, no secret).
+   This one belongs to Peter's My App and only connects his Xert account.
+   Other riders: create your own My App on Xert (Integrations -> My App),
+   copy your Client ID (it starts with xa_), and replace the value below.
+   See README.md ("For other riders"). */
+var CLIENT_ID = "xa_dad0ba2727f34acd78b0a5ae00f1b663";
+var SCOPES = ["profile","training:read","workouts:read","activities:read","calendar:read",
+  "activities:write","training:write","calendar:write","availability:write",
+  "fitness:write","plan:write","devices:write"];
+var ICU_BASE = "https://intervals.icu/api/v1";
+/* Same-origin Cloudflare Worker proxy for Intervals.icu (see functions/api/intervals/[[path]].js).
+   On Peter's personal Cloudflare deployment the Worker holds the API key as a secret, so the
+   browser never sees it. On localhost, or for another rider running their own copy, there is
+   no proxy and the app calls Intervals.icu directly from the browser instead. */
+var ICU_PROXY_PATH = "/api/intervals";
+/* "direct" (browser calls Intervals.icu with the key from Settings) or "proxy" (Worker holds
+   the key). Detected at startup by detectIcuProxy(); defaults to direct so the public repo
+   works out of the box with no deployment. */
+var icuMode = "direct";
+
+var LS = {
+  access: "xert.access_token",
+  refresh: "xert.refresh_token",
+  expires: "xert.expires_at",
+  user: "xert.user",
+  icuId: "xert.icu_id",
+  icuKey: "xert.icu_key",
+  wahoo: "xert.wahoo_list",
+  wahooDone: "xert.wahoo_done"
+};
+var SS = { verifier: "xert.code_verifier", state: "xert.state", pending: "xert.pending_auth" };
+
+/* ---------------- Small utils ---------------- */
+/** Returns the element with the given id. Shorthand used throughout; keeps the render code readable.
+ * @param {string} id - The element id.
+ * @returns {HTMLElement|null} The element, or null when there is none.
+ */
+function $(id){ return document.getElementById(id); }
+/** Creates an element with an optional class and text content. Text is set via textContent, never innerHTML, so values cannot inject markup.
+ * @param {string} tag - The element tag name.
+ * @param {string} [cls] - Optional class name.
+ * @param {string} [text] - Optional text content.
+ * @returns {HTMLElement} The new element (not yet attached to the page).
+ */
+function el(tag, cls, text){
+  var n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text != null) n.textContent = text;
+  return n;
+}
+/** Shows an element by removing the .hidden class.
+ * @param {HTMLElement} n - The element to show.
+ */
+function show(n){ n.classList.remove("hidden"); }
+/** Hides an element by adding the .hidden class.
+ * @param {HTMLElement} n - The element to hide.
+ */
+function hide(n){ n.classList.add("hidden"); }
+/** Shows a short message at the bottom of the page, then hides it. Replaces any toast already showing.
+ * @param {string} msg - The message to show.
+ * @param {number} [ms=4000] - How long to show it, in milliseconds.
+ */
+function toast(msg, ms){
+  var t = $("toast");
+  t.textContent = msg; show(t);
+  clearTimeout(t._h);
+  t._h = setTimeout(function(){ hide(t); }, ms || 4000);
+}
+/** Escapes a string for safe insertion into HTML. Use this whenever a value from Xert, Intervals.icu or the rider's own input is rendered with innerHTML.
+ * @param {*} s - The value to escape.
+ * @returns {string} The escaped string.
+ */
+function esc(s){
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+  });
+}
+/** Formats a number as a rounded integer with thousands separators, or an em dash when there is no value.
+ * @param {number|null} n - The number to format.
+ * @returns {string} The formatted number, or "—".
+ */
+function fmtInt(n){ return n == null || isNaN(n) ? "—" : Math.round(n).toLocaleString("en-US"); }
+/** Formats an XSS value the same way as fmtInt (XSS is shown rounded, with no decimals).
+ * @param {number|null} n - The XSS value to format.
+ * @returns {string} The formatted value, or "—".
+ */
+function fmtXss(n){ return n == null || isNaN(n) ? "—" : Math.round(n).toLocaleString("en-US"); }
+/** Formats a Date as e.g. "Wed, Dec 2, 2026".
+ * @param {Date} d - The date to format.
+ * @returns {string} The formatted date.
+ */
+function fmtDate(d){
+  return d.toLocaleDateString("en-US", {weekday:"short", month:"short", day:"numeric", year:"numeric"});
+}
+/** Formats a Date as a local YYYY-MM-DD day string (local, not UTC — the rider's training days are local days).
+ * @param {Date} d - The date to format.
+ * @returns {string} The day string.
+ */
+function isoDay(d){
+  var y = d.getFullYear(), m = String(d.getMonth()+1).padStart(2,"0"), day = String(d.getDate()).padStart(2,"0");
+  return y + "-" + m + "-" + day;
+}
+/** Parses a YYYY-MM-DD day string into a local Date.
+ * @param {string} s - The day string.
+ * @returns {Date} The date at local midnight.
+ */
+function parseDay(s){ var p = s.split("-"); return new Date(+p[0], +p[1]-1, +p[2]); }
+/** Returns a new Date n days after the given one (the input is not mutated).
+ * @param {Date} d - The starting date.
+ * @param {number} n - Days to add (negative to go back).
+ * @returns {Date} The new date.
+ */
+function addDays(d, n){ var c = new Date(d); c.setDate(c.getDate()+n); return c; }
+/** Returns the Monday of the week containing the given date, at midnight. Weeks start on Monday throughout the dashboard.
+ * @param {Date} d - Any date in the week.
+ * @returns {Date} That week's Monday.
+ */
+function mondayOf(d){
+  var c = new Date(d); var dow = (c.getDay()+6) % 7; c.setDate(c.getDate()-dow); c.setHours(0,0,0,0); return c;
+}
+/** Returns a cryptographically random string of the given length from the PKCE-safe alphabet (A-Z a-z 0-9 - . _ ~). Used for the code verifier and state.
+ * @param {number} len - The length to generate.
+ * @returns {string} The random string.
+ */
+function randString(len){
+  var chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~";
+  var out = "";
+  var buf = new Uint32Array(len);
+  crypto.getRandomValues(buf);
+  for (var i=0;i<len;i++) out += chars[buf[i] % chars.length];
+  return out;
+}
+/** Base64url-encodes an ArrayBuffer (no padding, + and / replaced). Used for the PKCE code challenge.
+ * @param {ArrayBuffer} buf - The bytes to encode.
+ * @returns {string} The base64url string.
+ */
+function b64url(buf){
+  var bytes = new Uint8Array(buf), s = "";
+  for (var i=0;i<bytes.length;i++) s += String.fromCharCode(bytes[i]);
+  return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+}
+/** Derives the PKCE S256 code challenge for a verifier: base64url(SHA-256(verifier)).
+ * @param {string} verifier - The PKCE code verifier.
+ * @returns {Promise<string>} The code challenge.
+ */
+async function pkceChallenge(verifier){
+  var data = new TextEncoder().encode(verifier);
+  var digest = await crypto.subtle.digest("SHA-256", data);
+  return b64url(digest);
+}
+/** Returns the OAuth redirect URI for this page: the page's own origin plus /callback. Built from location.origin so it works on any localhost port.
+ * @returns {string} The redirect URI.
+ */
+function redirectUri(){ return location.origin + "/callback"; }
+
+/* ---------------- Auth state ---------------- */
+/** Reads the stored Xert tokens from localStorage.
+ * @returns {{access: string|null, refresh: string|null, expires: number}} The stored tokens (expires is a Unix timestamp in ms).
+ */
+function tokens(){
+  return {
+    access: localStorage.getItem(LS.access),
+    refresh: localStorage.getItem(LS.refresh),
+    expires: +(localStorage.getItem(LS.expires) || 0)
+  };
+}
+/** True when an access token is stored (the rider has connected Xert).
+ * @returns {boolean} Whether Xert is connected.
+ */
+function isConnected(){ return !!tokens().access; }
+/** True when there is no token, or the stored token expires within the next minute. xertFetch refreshes before calling in that case.
+ * @returns {boolean} Whether the token needs refreshing.
+ */
+function tokenExpiringSoon(){
+  var t = tokens();
+  return !t.access || (t.expires && Date.now() > t.expires - 60000);
+}
+/** Stores a token response from Xert. The refresh token is rotated on every refresh, so the newest one is always kept.
+ * @param {Object} j - Token response (access_token, refresh_token, expires_in in seconds).
+ */
+function saveTokens(j){
+  localStorage.setItem(LS.access, j.access_token);
+  if (j.refresh_token) localStorage.setItem(LS.refresh, j.refresh_token);
+  localStorage.setItem(LS.expires, String(Date.now() + (j.expires_in || 3600) * 1000));
+}
+/** Removes all stored Xert tokens and the cached user name.
+ */
+function clearTokens(){
+  [LS.access, LS.refresh, LS.expires, LS.user].forEach(function(k){ localStorage.removeItem(k); });
+}
+/** Updates the header (connection chip, Connect/Disconnect buttons) and shows the dashboard or the empty state, based on whether a token is stored.
+ */
+function setConnUI(){
+  var on = isConnected();
+  $("connDot").className = "dot" + (on ? " on" : "");
+  var u = null;
+  try { u = JSON.parse(localStorage.getItem(LS.user) || "null"); } catch(e){}
+  $("connText").textContent = on ? ("Connected" + (u && u.name ? " · " + u.name : "")) : "Not connected";
+  hide($("connectBtn")); show($("disconnectBtn"));
+  if (!on){ show($("connectBtn")); hide($("disconnectBtn")); }
+  hide($("emptyState")); show($("dashboard"));
+  if (!on){ show($("emptyState")); hide($("dashboard")); }
+}
+
+/** Starts the Xert sign-in: creates a PKCE verifier + challenge and a state value, keeps them in sessionStorage, and sends the browser to Xert's authorize page.
+ * @returns {Promise<void>}
+ */
+async function startConnect(){
+  try {
+    var verifier = randString(64);
+    var state = randString(24);
+    sessionStorage.setItem(SS.verifier, verifier);
+    sessionStorage.setItem(SS.state, state);
+    var challenge = await pkceChallenge(verifier);
+    var url = XERT_BASE + "/oauth/authorize"
+      + "?response_type=code"
+      + "&client_id=" + encodeURIComponent(CLIENT_ID)
+      + "&redirect_uri=" + encodeURIComponent(redirectUri())
+      + "&scope=" + encodeURIComponent(SCOPES.join(" "))
+      + "&state=" + encodeURIComponent(state)
+      + "&code_challenge=" + encodeURIComponent(challenge)
+      + "&code_challenge_method=S256";
+    location.href = url;
+  } catch(e){
+    showAuthError("Could not start sign-in: " + e.message + ". This page needs to be served over http://localhost (not opened as a file).");
+  }
+}
+/** Shows a sign-in error in the empty state.
+ * @param {string} msg - The error message to show.
+ */
+function showAuthError(msg){
+  var n = $("authError");
+  n.innerHTML = esc(msg);
+  show(n);
+}
+/** Exchanges a one-time authorization code for tokens (grant_type=authorization_code) and stores them. Throws a plain-words error on failure.
+ * @param {string} code - The authorization code from Xert.
+ * @returns {Promise<void>}
+ */
+async function exchangeCode(code){
+  var verifier = sessionStorage.getItem(SS.verifier);
+  if (!verifier) throw new Error("Missing code verifier — please try connecting again.");
+  var body = new URLSearchParams({
+    grant_type: "authorization_code",
+    code: code,
+    redirect_uri: redirectUri(),
+    client_id: CLIENT_ID,
+    code_verifier: verifier
+  });
+  var r = await fetch(XERT_BASE + "/oauth/token", {
+    method: "POST",
+    headers: {"Content-Type": "application/x-www-form-urlencoded"},
+    body: body.toString()
+  });
+  if (!r.ok){
+    var j = await r.json().catch(function(){ return {}; });
+    throw new Error(plainTokenError(r.status, j));
+  }
+  var j = await r.json();
+  saveTokens(j);
+  sessionStorage.removeItem(SS.verifier);
+  sessionStorage.removeItem(SS.state);
+}
+/** Exchanges the stored refresh token for a new access token (the refresh token rotates each time). Throws when there is no refresh token or Xert refuses it.
+ * @returns {Promise<void>}
+ */
+async function refreshAccess(){
+  var t = tokens();
+  if (!t.refresh) throw new Error("No refresh token — please connect again.");
+  var body = new URLSearchParams({
+    grant_type: "refresh_token",
+    refresh_token: t.refresh,
+    client_id: CLIENT_ID
+  });
+  var r = await fetch(XERT_BASE + "/oauth/token", {
+    method: "POST",
+    headers: {"Content-Type": "application/x-www-form-urlencoded"},
+    body: body.toString()
+  });
+  if (!r.ok){
+    var j = await r.json().catch(function(){ return {}; });
+    throw new Error(plainTokenError(r.status, j));
+  }
+  saveTokens(await r.json());
+}
+/** Turns a token-endpoint failure into a plain-words message the rider can act on (expired code, missing scope, expired session).
+ * @param {number} status - The HTTP status.
+ * @param {Object} j - The error JSON from Xert.
+ * @returns {string} A plain-words message.
+ */
+function plainTokenError(status, j){
+  var code = (j && j.error) || "";
+  if (code === "invalid_grant") return "That sign-in code has expired or was already used. Please connect again.";
+  if (code === "invalid_scope") return "Xert refused a scope this app asks for. Open Xert → Integrations → My App → My App Info and choose the fuller “What it may do” preset, so the app may use plan:write and devices:write, then connect again.";
+  if (status === 401) return "Your Xert session expired. Please connect again.";
+  return (j && j.message) || ("Sign-in failed (HTTP " + status + "). Please try again.");
+}
+/** Revokes the access token on Xert (best-effort), clears stored tokens, and returns to the empty state.
+ * @returns {Promise<void>}
+ */
+async function disconnect(){
+  var t = tokens();
+  if (t.access){
+    try {
+      await fetch(XERT_BASE + "/oauth/revoke", {
+        method: "POST",
+        headers: {"Content-Type": "application/x-www-form-urlencoded"},
+        body: new URLSearchParams({token: t.access, client_id: CLIENT_ID}).toString()
+      });
+    } catch(e){ /* revocation is best-effort */ }
+  }
+  clearTokens();
+  setConnUI();
+  toast("Disconnected from Xert.");
+}
+
+/* Handle the OAuth return: ?code=…&state=… or ?error=… on /callback (or on / via the fallback file). */
+/** Handles the return from Xert after sign-in: reads ?code=…&state=… (or the pending auth the fallback callback file stored), checks the state, exchanges the code, and cleans the address bar. Returns true when this load was an auth return.
+ * @returns {Promise<boolean>} True when the page loaded with an auth code or error.
+ */
+async function handleAuthReturn(){
+  var q = new URLSearchParams(location.search);
+  var err = q.get("error");
+  var code = q.get("code");
+  var state = q.get("state");
+  /* Fallback: the plain `callback` file stores the code in sessionStorage and redirects here. */
+  var pending = null;
+  try { pending = JSON.parse(sessionStorage.getItem(SS.pending) || "null"); } catch(e){}
+  if (pending && pending.code){ code = pending.code; state = pending.state; err = pending.error || null; sessionStorage.removeItem(SS.pending); }
+  if (!code && !err) return false;
+  /* Clean the address bar right away. */
+  history.replaceState(null, "", location.pathname);
+  if (err){
+    if (err === "access_denied"){ showAuthError("You cancelled the Xert sign-in. Nothing was connected — try again when you’re ready."); return true; }
+    if (err === "invalid_scope"){ showAuthError("Xert refused a scope this app asks for (invalid_scope). Open Xert → Integrations → My App → My App Info and choose the fuller “What it may do” preset, so the app may use plan:write and devices:write, then connect again."); return true; }
+    showAuthError("Xert sign-in failed: " + err + ". Please try again.");
+    return true;
+  }
+  var savedState = sessionStorage.getItem(SS.state);
+  if (savedState && state && state !== savedState){
+    showAuthError("Sign-in state did not match, so it was stopped for safety. Please connect again.");
+    return true;
+  }
+  try {
+    await exchangeCode(code);
+    toast("Connected to Xert.");
+  } catch(e){
+    showAuthError(e.message);
+  }
+  return true;
+}
+
+/* ---------------- Xert API client ---------------- */
+/** Turns an Xert API failure into a plain-words message, with specific guidance for expired sessions and missing scopes.
+ * @param {number} status - The HTTP status.
+ * @param {Object} j - The error JSON from Xert.
+ * @returns {string} A plain-words message.
+ */
+function plainApiError(status, j){
+  var code = (j && j.error) || "";
+  var msg = (j && j.message) || "";
+  if (status === 401) return "Your Xert session expired — reconnecting…";
+  if (status === 403 && code === "insufficient_scope") return "Xert says this app isn’t allowed to do that (insufficient_scope). Open Xert → Integrations → My App → My App Info and choose the fuller “What it may do” preset, then reconnect.";
+  if (status === 403 && code === "subscription_required") return "That needs an active Xert subscription or trial.";
+  if (status === 404) return "Xert couldn’t find that (404). " + msg;
+  if (status === 422) return "Xert couldn’t do that with those settings (422). " + msg;
+  if (status === 429) return "Xert is rate-limiting us — waiting a moment and trying again.";
+  return msg || ("Xert returned HTTP " + status + ".");
+}
+/** Calls one Xert /oauth/v2/ endpoint with the Bearer token. Refreshes an expiring token first, retries once after a 401 with a fresh token, waits out 429 rate limits (Retry-After), and throws a plain-words error otherwise.
+ * @param {string} path - The API path, e.g. "/oauth/v2/user".
+ * @param {Object} [opts] - { method, body (JSON string), form (url-encoded body) }.
+ * @returns {Promise<Object|null>} The parsed JSON response (null for 204 No Content).
+ */
+async function xertFetch(path, opts){
+  opts = opts || {};
+  if (tokenExpiringSoon()){
+    try { await refreshAccess(); } catch(e){ /* fall through; the call will 401 and we re-connect */ }
+  }
+  var t = tokens();
+  var headers = {"Authorization": "Bearer " + t.access, "Accept": "application/json"};
+  if (opts.body && !opts.form) headers["Content-Type"] = "application/json";
+  if (opts.form) headers["Content-Type"] = "application/x-www-form-urlencoded";
+  var r = await fetch(XERT_BASE + path, {
+    method: opts.method || "GET",
+    headers: headers,
+    body: opts.body || null
+  });
+  if (r.status === 401){
+    try {
+      await refreshAccess();
+      headers["Authorization"] = "Bearer " + tokens().access;
+      r = await fetch(XERT_BASE + path, {method: opts.method || "GET", headers: headers, body: opts.body || null});
+    } catch(e){
+      clearTokens(); setConnUI();
+      throw new Error("Your Xert session expired. Please connect again.");
+    }
+    if (r.status === 401){ clearTokens(); setConnUI(); throw new Error("Your Xert session expired. Please connect again."); }
+  }
+  if (r.status === 429){
+    var wait = +(r.headers.get("Retry-After") || 5) * 1000;
+    await new Promise(function(res){ setTimeout(res, Math.min(wait, 30000)); });
+    return xertFetch(path, opts);
+  }
+  if (!r.ok){
+    var j = null;
+    try { j = await r.json(); } catch(e){}
+    var err = new Error(plainApiError(r.status, j));
+    err.status = r.status; err.code = j && j.error; err.body = j;
+    throw err;
+  }
+  if (r.status === 204) return null;
+  return r.json();
+}
+/** GETs one Xert /oauth/v2/ endpoint.
+ * @param {string} path - The API path.
+ * @returns {Promise<Object|null>} The parsed JSON response.
+ */
+var xertGet = function(path){ return xertFetch(path); };
+/** POSTs a JSON body to one Xert /oauth/v2/ endpoint. Used for previews and (after confirmation) for changes.
+ * @param {string} path - The API path.
+ * @param {Object|null} body - The JSON body (null for no body).
+ * @returns {Promise<Object|null>} The parsed JSON response.
+ */
+var xertPost = function(path, body){
+  return xertFetch(path, {method: "POST", body: body == null ? null : JSON.stringify(body)});
+};
+
+/* ---------------- Intervals.icu client ----------------
+   Two modes, both read-only (wellness + activities):
+   - "proxy": the app is deployed on Cloudflare and a same-origin Worker
+     (functions/api/intervals) holds the API key as a secret. The browser
+     calls /api/intervals/... and never sees the key. Only the athlete ID
+     is needed from Settings.
+   - "direct": the browser calls Intervals.icu itself with Basic auth, using
+     the athlete ID + API key the rider entered in Settings. This is the
+     default, so the public repo works out of the box with no deployment.
+   detectIcuProxy() picks the mode at startup; everything below only needs
+   to know icuMode, not which deployment this is. */
+/** Reads the Intervals.icu athlete ID and API key the rider entered in Settings (localStorage, this browser only).
+ * @returns {{id: string, key: string}} The stored credentials (empty strings when not set).
+ */
+function icuCreds(){
+  return {
+    id: (localStorage.getItem(LS.icuId) || "").trim(),
+    key: (localStorage.getItem(LS.icuKey) || "").trim()
+  };
+}
+/* True when the app has what it needs to read Intervals.icu in the current
+   mode: in proxy mode only the athlete ID (the Worker holds the key);
+   in direct mode the athlete ID and the API key. */
+/** True when the app has what it needs to read Intervals.icu in the current mode: proxy mode needs only the athlete ID (the Worker holds the key); direct mode needs the ID and the key.
+ * @returns {boolean} Whether Intervals.icu can be read.
+ */
+function icuReady(){
+  var c = icuCreds();
+  return icuMode === "proxy" ? !!c.id : !!(c.id && c.key);
+}
+/** Detects whether a same-origin Intervals.icu proxy (Cloudflare Worker) is available, by probing /api/intervals/__ping. On success the app uses proxy mode and the key never enters the browser; otherwise it stays in direct mode. The probe is short so a slow origin never holds up startup.
+ * @returns {Promise<boolean>} True when the proxy answered.
+ */
+async function detectIcuProxy(){
+  /* Probes the same-origin proxy. A 200 means the Worker is there; anything
+     else (404 on localhost, network error opening as a file) means direct mode.
+     The probe is short so a slow origin never holds up startup. */
+  try {
+    var ctl = new AbortController();
+    var timer = setTimeout(function(){ ctl.abort(); }, 3000);
+    var r = await fetch(ICU_PROXY_PATH + "/__ping", {method: "GET", signal: ctl.signal});
+    clearTimeout(timer);
+    if (r.ok){ icuMode = "proxy"; return true; }
+  } catch(e){ /* no proxy on this origin — direct mode */ }
+  icuMode = "direct";
+  return false;
+}
+/** Calls one Intervals.icu API path (e.g. "/athlete/{id}/wellness?oldest=…"). In proxy mode the request goes to the same-origin Worker, which adds the Authorization header server-side from its secret. In direct mode the browser calls Intervals.icu with Basic auth from the rider's Settings key.
+ * @param {string} path - The API path, including any query string.
+ * @returns {Promise<Object>} The parsed JSON response.
+ */
+async function icuFetch(path){
+  if (icuMode === "proxy"){
+    var r = await fetch(ICU_PROXY_PATH + path, {headers: {"Accept": "application/json"}});
+    if (r.status === 503){
+      var j503 = null;
+      try { j503 = await r.json(); } catch(e){}
+      throw new Error((j503 && j503.message) || "The Intervals.icu proxy is up but its API key secret isn’t set yet. Set the INTERVALS_ICU_API_KEY secret on the Cloudflare Worker (see README), then refresh.");
+    }
+    if (r.status === 401) throw new Error("Intervals.icu refused the proxy’s API key. Check the INTERVALS_ICU_API_KEY secret on the Cloudflare Worker.");
+    if (!r.ok) throw new Error("Intervals.icu (via proxy) returned HTTP " + r.status + ".");
+    return r.json();
+  }
+  var c = icuCreds();
+  if (!c.id || !c.key) throw new Error("Add your Intervals.icu athlete ID and API key in Settings to turn this on.");
+  var r2 = await fetch(ICU_BASE + path, {
+    headers: {"Authorization": "Basic " + btoa("API_KEY:" + c.key), "Accept": "application/json"}
+  });
+  if (r2.status === 401) throw new Error("Intervals.icu refused the API key. Check the athlete ID and key in Settings.");
+  if (!r2.ok) throw new Error("Intervals.icu returned HTTP " + r2.status + ".");
+  return r2.json();
+}
+/** Loads Intervals.icu wellness rows (HRV, resting HR, sleep) for the last N days.
+ * @param {number} [days=60] - How many days back to load.
+ * @returns {Promise<Array>} The wellness rows, oldest first.
+ */
+async function loadWellness(days){
+  var to = new Date(), from = addDays(to, -(days || 60));
+  return icuFetch("/athlete/" + encodeURIComponent(icuCreds().id) + "/wellness?oldest=" + isoDay(from) + "&newest=" + isoDay(to));
+}
+/** Loads Intervals.icu activities for the last N days (used to count walking, which Xert doesn't pull in well).
+ * @param {number} [days=31] - How many days back to load.
+ * @returns {Promise<Array>} The activities.
+ */
+async function loadIcuActivities(days){
+  var to = new Date(), from = addDays(to, -(days || 31));
+  return icuFetch("/athlete/" + encodeURIComponent(icuCreds().id) + "/activities?oldest=" + isoDay(from) + "&newest=" + isoDay(to));
+}
+
+/* ---------------- Wahoo library ---------------- */
+/** Parses the pasted Wahoo/SYSTM list: one ride per line, "Name | 60 min | threshold". Duration and focus are optional; a line with just a name still counts.
+ * @param {string} text - The pasted list.
+ * @returns {Array<{name: string, mins: number|null, focus: string}>} The parsed rides.
+ */
+function parseWahooList(text){
+  var rides = [];
+  String(text || "").split(/\r?\n/).forEach(function(line){
+    line = line.trim();
+    if (!line) return;
+    var parts = line.split(/[|,;\t]/).map(function(s){ return s.trim(); }).filter(Boolean);
+    if (parts.length < 1) return;
+    var name = parts[0];
+    var mins = null, focus = "";
+    parts.slice(1).forEach(function(p){
+      var m = p.match(/(\d+(?:\.\d+)?)\s*(?:min|m\b)/i);
+      if (m) mins = Math.round(+m[1]);
+      else if (!/^\d+$/.test(p)) focus = p;
+      else if (mins == null) mins = +p;
+    });
+    if (name) rides.push({name: name, mins: mins, focus: focus.toLowerCase()});
+  });
+  return rides;
+}
+/** Returns the saved Wahoo ride list from localStorage (empty array when none).
+ * @returns {Array} The saved rides.
+ */
+function getWahooList(){
+  try { return JSON.parse(localStorage.getItem(LS.wahoo) || "[]"); } catch(e){ return []; }
+}
+/** Returns the names of Wahoo rides the rider has marked as done.
+ * @returns {Array<string>} The done ride names.
+ */
+function getWahooDone(){
+  try { return JSON.parse(localStorage.getItem(LS.wahooDone) || "[]"); } catch(e){ return []; }
+}
+/** Marks a Wahoo ride done or not done, and saves it. The dashboard prefers undone rides when matching, so this is how the pool stays fresh.
+ * @param {string} name - The ride name.
+ * @param {boolean} done - Whether the ride has been done.
+ */
+function setWahooDone(name, done){
+  var d = getWahooDone();
+  var i = d.indexOf(name);
+  if (done && i < 0) d.push(name);
+  if (!done && i >= 0) d.splice(i, 1);
+  localStorage.setItem(LS.wahooDone, JSON.stringify(d));
+}
+/* Match a Wahoo ride to today's prescription. Prefers undone rides, then focus, then duration. */
+/** Works out which focus today's XSS target trains most: VO2 when Peak is a large share, threshold when High dominates, otherwise endurance. Used to match a Wahoo ride to the prescription.
+ * @param {Object} t - XSS target {low, high, peak, total}.
+ * @returns {string} "vo2", "threshold" or "endurance".
+ */
+function focusOfTarget(t){
+  if (!t) return "endurance";
+  var total = t.total || (t.low + t.high + t.peak) || 1;
+  var peakShare = (t.peak || 0) / total, highShare = (t.high || 0) / total;
+  if (peakShare >= 0.18) return "vo2";
+  if (highShare >= 0.35) return "threshold";
+  return "endurance";
+}
+/** Scores every ride in the Wahoo list against today's prescription and returns them ranked, best first. Undone rides score highest (the point is to surface rides not yet done), then focus match, then duration closeness.
+ * @param {Object} target - Today's XSS target.
+ * @param {Object} wotd - The workout of the day (for its duration).
+ * @returns {{list: Array, best: Object|null, want: string}} The scored rides, the best match, and the wanted focus.
+ */
+function matchWahoo(target, wotd){
+  var rides = getWahooList();
+  if (!rides.length) return {list: [], best: null};
+  var done = getWahooDone();
+  var want = focusOfTarget(target);
+  var wantMins = (wotd && wotd.duration) ? Math.round(wotd.duration / 60) : null;
+  function score(r){
+    var s = 0;
+    if (done.indexOf(r.name) < 0) s += 40;
+    var f = r.focus || "";
+    var focusHit = (want === "vo2" && /(vo2|anaerobic|sprint|nm|ac|map)/.test(f))
+      || (want === "threshold" && /(threshold|ftp|sweet|tempo|map)/.test(f))
+      || (want === "endurance" && /(endurance|recovery|easy|aerobic|ltp|zone 2|z2)/.test(f));
+    if (focusHit) s += 35;
+    if (wantMins && r.mins){
+      var d = Math.abs(r.mins - wantMins);
+      s += Math.max(0, 25 - d);
+    }
+    return s;
+  }
+  var scored = rides.map(function(r){ return {ride: r, score: score(r), done: done.indexOf(r.name) >= 0}; });
+  scored.sort(function(a,b){ return b.score - a.score; });
+  return {list: scored, best: scored[0] || null, want: want};
+}
+
+/* ---------------- Data loading ---------------- */
+var DATA = {user:null, info:null, targets:null, calendar:null, activities:[], history:null,
+  status:null, suggestions:null, breakthroughs:[], program:null, icuWellness:null, icuActs:null};
+
+/** Loads everything the dashboard needs from Xert (profile, training info, daily summary, calendar, status, fitness history, suggestions, breakthroughs, activities for the last 90 days, program progress) and, when configured, Intervals.icu wellness and activities. A 404 on an optional endpoint is treated as "not available", not an error; other failures are collected and shown.
+ * @returns {Promise<void>}
+ */
+async function loadAll(){
+  var errs = [];
+  function safe(p, name){
+    return p.catch(function(e){
+      if (e && e.status === 404) return null; /* optional endpoint */
+      errs.push(name + ": " + e.message);
+      return null;
+    });
+  }
+  var today = new Date();
+  var weekStart = mondayOf(today), weekEnd = addDays(weekStart, 6);
+  var monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
+  var monthEnd = new Date(today.getFullYear(), today.getMonth()+1, 0);
+  var from31 = isoDay(addDays(today, -30)), toDay = isoDay(today);
+  var from90 = isoDay(addDays(today, -89));
+
+  var results = await Promise.all([
+    safe(xertGet("/oauth/v2/user"), "Profile"),
+    safe(xertGet("/oauth/v2/training_info"), "Training info"),
+    safe(xertGet("/oauth/v2/training/targets"), "Daily summary"),
+    safe(xertGet("/oauth/v2/calendar"), "Calendar"),
+    safe(xertGet("/oauth/v2/training/status"), "Training status"),
+    safe(xertGet("/oauth/v2/fitness/history"), "Fitness history"),
+    safe(xertGet("/oauth/v2/training/suggestions"), "Suggestions"),
+    safe(xertGet("/oauth/v2/fitness/breakthroughs"), "Breakthroughs"),
+    safe(xertGet("/oauth/v2/activity?from=" + from31 + "&to=" + toDay + "&limit=500&include_details=1"), "Activities (30 days)"),
+    safe(xertGet("/oauth/v2/activity?from=" + from90 + "&to=" + from31 + "&limit=500&include_details=1"), "Activities (90 days)")
+  ]);
+  DATA.user = results[0]; DATA.info = results[1]; DATA.targets = results[2];
+  DATA.calendar = results[3]; DATA.status = results[4]; DATA.history = results[5];
+  DATA.suggestions = results[6]; DATA.breakthroughs = results[7];
+  var acts = [];
+  [results[8], results[9]].forEach(function(page){
+    if (page && page.activities) acts = acts.concat(page.activities);
+  });
+  DATA.activities = acts;
+  if (DATA.user) localStorage.setItem(LS.user, JSON.stringify({name: DATA.user.name || DATA.user.username || null}));
+
+  /* Program progress — optional; if Xert has no plan it 404s and we fall back. */
+  DATA.program = await safe(xertGet("/oauth/v2/plan/progress"), "Program progress");
+
+  /* Intervals.icu wellness + activities (only if configured for the current mode:
+     proxy mode needs just the athlete ID, direct mode needs the ID and the key). */
+  if (icuReady()){
+    DATA.icuWellness = await safe(loadWellness(60), "Intervals.icu wellness");
+    DATA.icuActs = await safe(loadIcuActivities(31), "Intervals.icu activities");
+  }
+  var errBox = $("loadError");
+  if (errs.length){
+    errBox.innerHTML = "Some data didn’t load:<br>" + errs.map(esc).join("<br>");
+    show(errBox);
+  } else hide(errBox);
+  $("lastUpdated").textContent = "Updated " + new Date().toLocaleTimeString("en-US", {hour:"numeric", minute:"2-digit"});
+}
+
+/* Sum Low/High/Peak XSS for activities in a date range (inclusive). */
+/** Sums Low/High/Peak XSS (plus ride count, minutes, distance) for activities whose start date falls in the given inclusive range.
+ * @param {Array} acts - The activities to sum.
+ * @param {Date} from - Range start (inclusive).
+ * @param {Date} to - Range end (inclusive).
+ * @returns {{low: number, high: number, peak: number, total: number, count: number, minutes: number, distance: number}} The totals.
+ */
+function sumXss(acts, from, to){
+  var out = {low:0, high:0, peak:0, total:0, count:0, minutes:0, distance:0};
+  acts.forEach(function(a){
+    var d = (a.start_date || "").slice(0,10);
+    if (!d || d < isoDay(from) || d > isoDay(to)) return;
+    var s = a.summary || {};
+    var x = s.xss || {};
+    out.low += x.low || 0; out.high += x.high || 0; out.peak += x.peak || 0;
+    out.total += x.total || ((x.low||0)+(x.high||0)+(x.peak||0));
+    out.count++;
+    out.minutes += (s.duration || 0) / 60;
+    out.distance += s.distance || 0;
+  });
+  return out;
+}
+/* Planned XSS for a range, from the Xert calendar. Calendar items carry their planned workout/targets. */
+/** Sums the planned Low/High/Peak XSS for a date range from the Xert calendar. Calendar items carry their planned workout/targets in several possible shapes, so each is read defensively; a range with no planned targets returns zeros.
+ * @param {Object} cal - The calendar response from Xert.
+ * @param {Date} from - Range start (inclusive).
+ * @param {Date} to - Range end (inclusive).
+ * @returns {{low: number, high: number, peak: number, total: number, count: number}} The planned totals.
+ */
+function plannedXss(cal, from, to){
+  var out = {low:0, high:0, peak:0, total:0, count:0};
+  if (!cal) return out;
+  var items = cal.calendar || cal.items || cal.days || [];
+  if (!Array.isArray(items)) return out;
+  items.forEach(function(it){
+    var d = (it.date || it.day || it.start_date || "").slice(0,10);
+    if (!d || d < isoDay(from) || d > isoDay(to)) return;
+    var t = it.target_xss || it.targets || it.workout && it.workout.target_xss || null;
+    if (t){
+      out.low += t.low || 0; out.high += t.high || 0; out.peak += t.peak || 0;
+      out.total += t.total || ((t.low||0)+(t.high||0)+(t.peak||0));
+      out.count++;
+    } else if (it.xss){
+      out.total += it.xss; out.count++;
+    }
+  });
+  return out;
+}
+/** True when an activity is a ride (cycling / virtual ride), by its type string.
+ * @param {Object} a - The activity.
+ * @returns {boolean} Whether it is a ride.
+ */
+function isRide(a){
+  var t = (a.activity_type || a.type || "").toLowerCase();
+  return /cycl|ride|bik|virtual/.test(t);
+}
+/** True when an activity is a walk or hike, by its type string.
+ * @param {Object} a - The activity.
+ * @returns {boolean} Whether it is a walk.
+ */
+function isWalk(a){
+  var t = (a.activity_type || a.type || "").toLowerCase();
+  return /walk|hike/.test(t);
+}
+
+/* ---------------- SVG helpers ---------------- */
+/** Returns an SVG progress ring (a circle filled to the given fraction). Used for the bucket and target rings.
+ * @param {number} size - The ring diameter in pixels.
+ * @param {number} frac - The fill fraction, 0 to 1.
+ * @param {string} color - The ring colour.
+ * @param {string} label - The accessible label.
+ * @returns {string} SVG markup.
+ */
+function ringSVG(size, frac, color, label){
+  var r = (size - 12) / 2, c = 2 * Math.PI * r;
+  var f = Math.max(0, Math.min(1, frac || 0));
+  var off = c * (1 - f);
+  return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + ' ' + size + '" role="img" aria-label="' + esc(label) + '">'
+    + '<circle cx="' + size/2 + '" cy="' + size/2 + '" r="' + r + '" fill="none" stroke="#eee9dc" stroke-width="9"/>'
+    + '<circle cx="' + size/2 + '" cy="' + size/2 + '" r="' + r + '" fill="none" stroke="' + color + '" stroke-width="9" stroke-linecap="round"'
+    + ' stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + off.toFixed(1) + '" transform="rotate(-90 ' + size/2 + ' ' + size/2 + ')"/></svg>';
+}
+/** Returns the HTML for one bucket ring: the ring, the actual XSS, the percentage of planned, and the planned value.
+ * @param {string} label - The bucket name ("Low", "High", "Peak").
+ * @param {number} actual - The XSS actually done.
+ * @param {number} planned - The XSS prescribed.
+ * @param {string} color - The ring colour.
+ * @returns {string} HTML markup.
+ */
+function ringBlock(label, actual, planned, color){
+  var frac = planned > 0 ? actual / planned : 0;
+  var pct = planned > 0 ? Math.round(frac * 100) : 0;
+  return '<div class="ring">' + ringSVG(104, frac, color, label + " " + pct + "%")
+    + '<div class="rv">' + fmtXss(actual) + '</div>'
+    + '<div class="rl">' + esc(label) + ' · ' + pct + '%</div>'
+    + '<div class="rp">of ' + fmtXss(planned) + ' planned</div></div>';
+}
+/** Returns an SVG chart of threshold power (line) and weekly training load (bars) for the given points.
+ * @param {Array<{x: string, tp: number|null, load: number}>} points - One point per week.
+ * @param {number} [w=640] - Chart width.
+ * @param {number} [h=180] - Chart height.
+ * @returns {string} SVG markup.
+ */
+function lineChart(points, w, h){
+  /* points: [{x: label, tp: number|null, load: number}] — draws TP line + load bars. */
+  w = w || 640; h = h || 180;
+  var pad = {l: 34, r: 8, t: 10, b: 22};
+  var tpVals = points.map(function(p){ return p.tp; }).filter(function(v){ return v != null; });
+  var loadVals = points.map(function(p){ return p.load || 0; });
+  var tpMin = tpVals.length ? Math.min.apply(null, tpVals) : 0;
+  var tpMax = tpVals.length ? Math.max.apply(null, tpVals) : 1;
+  var loadMax = Math.max.apply(null, loadVals.concat([1]));
+  if (tpMax - tpMin < 10){ tpMin -= 5; tpMax += 5; }
+  function X(i){ return pad.l + (w - pad.l - pad.r) * (points.length <= 1 ? 0.5 : i / (points.length - 1)); }
+  function Ytp(v){ return pad.t + (h - pad.t - pad.b) * (1 - (v - tpMin) / (tpMax - tpMin)); }
+  function Yload(v){ return pad.t + (h - pad.t - pad.b) * (1 - v / loadMax); }
+  var s = '<svg viewBox="0 0 ' + w + ' ' + h + '" style="width:100%;height:auto" role="img" aria-label="Fitness and form chart">';
+  s += '<line x1="' + pad.l + '" y1="' + (h - pad.b) + '" x2="' + (w - pad.r) + '" y2="' + (h - pad.b) + '" stroke="#e3ded2"/>';
+  points.forEach(function(p, i){
+    var bw = Math.max(4, (w - pad.l - pad.r) / Math.max(points.length, 1) * 0.5);
+    var y = Yload(p.load || 0);
+    s += '<rect x="' + (X(i) - bw/2).toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(0, (h - pad.b - y)).toFixed(1) + '" fill="#e8c98a" rx="2"/>';
+  });
+  var d = "";
+  points.forEach(function(p, i){
+    if (p.tp == null) return;
+    d += (d ? " L" : "M") + X(i).toFixed(1) + " " + Ytp(p.tp).toFixed(1);
+  });
+  if (d) s += '<path d="' + d + '" fill="none" stroke="#1f4e79" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
+  points.forEach(function(p, i){
+    if (p.tp == null) return;
+    s += '<circle cx="' + X(i).toFixed(1) + '" cy="' + Ytp(p.tp).toFixed(1) + '" r="3" fill="#1f4e79"/>';
+  });
+  points.forEach(function(p, i){
+    if (i % 2 === 0) s += '<text x="' + X(i).toFixed(1) + '" y="' + (h - 6) + '" font-size="10" fill="#6b7686" text-anchor="middle" font-family="IBM Plex Mono, monospace">' + esc(p.x) + '</text>';
+  });
+  s += '<text x="4" y="' + (pad.t + 8) + '" font-size="10" fill="#6b7686" font-family="IBM Plex Mono, monospace">' + Math.round(tpMax) + 'W</text>';
+  s += '<text x="4" y="' + (h - pad.b) + '" font-size="10" fill="#6b7686" font-family="IBM Plex Mono, monospace">' + Math.round(tpMin) + 'W</text>';
+  s += '</svg>';
+  return s;
+}
+/** Returns an SVG sparkline of the given values, with an optional baseline band (the rider's usual range). The last point is highlighted.
+ * @param {Array<number|null>} vals - The values (null = missing).
+ * @param {number} [w=560] - Chart width.
+ * @param {number} [h=90] - Chart height.
+ * @param {Object} [band] - Optional baseline band {lo, hi}.
+ * @returns {string} SVG markup.
+ */
+function sparkline(vals, w, h, band){
+  /* vals: numbers (null = missing). band: {lo, hi} baseline band. */
+  w = w || 560; h = h || 90;
+  var pad = {l: 6, r: 6, t: 8, b: 8};
+  var nums = vals.filter(function(v){ return v != null; });
+  if (!nums.length) return '<p class="small">No HRV data in the last 30 days.</p>';
+  var min = Math.min.apply(null, nums.concat(band ? [band.lo] : []));
+  var max = Math.max.apply(null, nums.concat(band ? [band.hi] : []));
+  if (max - min < 5){ min -= 3; max += 3; }
+  function X(i){ return pad.l + (w - pad.l - pad.r) * (vals.length <= 1 ? 0.5 : i / (vals.length - 1)); }
+  function Y(v){ return pad.t + (h - pad.t - pad.b) * (1 - (v - min) / (max - min)); }
+  var s = '<svg viewBox="0 0 ' + w + ' ' + h + '" style="width:100%;height:auto" role="img" aria-label="HRV sparkline">';
+  if (band){
+    s += '<rect x="' + pad.l + '" y="' + Y(band.hi).toFixed(1) + '" width="' + (w - pad.l - pad.r) + '" height="' + Math.max(2, Y(band.lo) - Y(band.hi)).toFixed(1) + '" fill="#dcead9"/>';
+  }
+  var d = "";
+  vals.forEach(function(v, i){
+    if (v == null) return;
+    d += (d ? " L" : "M") + X(i).toFixed(1) + " " + Y(v).toFixed(1);
+  });
+  if (d) s += '<path d="' + d + '" fill="none" stroke="#256b5e" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
+  vals.forEach(function(v, i){
+    if (v == null) return;
+    var last = (i === vals.length - 1);
+    s += '<circle cx="' + X(i).toFixed(1) + '" cy="' + Y(v).toFixed(1) + '" r="' + (last ? 3.5 : 2) + '" fill="' + (last ? "#a63a2e" : "#256b5e") + '"/>';
+  });
+  s += '</svg>';
+  return s;
+}
+
+/* ---------------- Renderers ---------------- */
+/** Renders the Today card: XSS target rings, freshness, training status, workout of the day, the best-matching Wahoo ride (with alternatives and mark-as-done), and Xert's suggestions.
+ */
+function renderToday(){
+  var today = new Date();
+  $("todayDate").textContent = fmtDate(today);
+  var info = DATA.info, t = DATA.targets;
+  var tx = (t && t.daily) || (t && t.target_xss) || (info && info.target_xss) || null;
+  var done = (t && t.completed) || null;
+  var wotd = (info && info.wotd) || (t && t.wotd) || null;
+  var total = tx ? (tx.total || (tx.low||0)+(tx.high||0)+(tx.peak||0)) : null;
+  $("todayXss").textContent = total != null ? fmtXss(total) + " XSS" : "—";
+  var u = DATA.user || {};
+  $("todayFresh").textContent = u.freshness || (info && info.freshness) || "—";
+  var stars = u.training_status || (info && info.training_status);
+  $("todayStars").textContent = (stars != null) ? ("★".repeat(Math.round(stars)) + "☆".repeat(Math.max(0, 5 - Math.round(stars)))) : "—";
+  if (tx){
+    $("todayRings").innerHTML =
+      ringBlock("Low", done ? (done.low || 0) : 0, tx.low || 0, "#2e7d6b") +
+      ringBlock("High", done ? (done.high || 0) : 0, tx.high || 0, "#b7791f") +
+      ringBlock("Peak", done ? (done.peak || 0) : 0, tx.peak || 0, "#a63a2e");
+  } else {
+    $("todayRings").innerHTML = '<p class="small">No XSS target from Xert for today yet.</p>';
+  }
+  var w = $("wotdBox");
+  if (wotd){
+    w.innerHTML = '<div class="kv"><span>Workout of the day</span><b>' + esc(wotd.name || wotd.workout_name || "—") + '</b></div>'
+      + '<div class="kv"><span>Type</span><b>' + esc(wotd.type || "—") + '</b></div>'
+      + (wotd.duration ? '<div class="kv"><span>Duration</span><b class="mono">' + Math.round(wotd.duration/60) + ' min</b></div>' : "")
+      + (wotd.focus ? '<div class="kv"><span>Focus</span><b>' + esc(wotd.focus) + '</b></div>' : "");
+  } else {
+    w.innerHTML = '<p class="small">No workout of the day from Xert — today may be a rest day, or a Magic Buckets day (fill the buckets as you ride).</p>';
+  }
+  /* Wahoo match */
+  var m = matchWahoo(tx, wotd);
+  var wm = $("wahooMatch");
+  if (!m.list.length){
+    wm.innerHTML = '<p class="small">No Wahoo list yet — paste your SYSTM rides in Settings below and the dashboard will pick one that fits today&rsquo;s prescription, including rides you haven&rsquo;t done.</p>';
+    $("wahooAlts").textContent = "";
+  } else if (m.best){
+    var b = m.best;
+    wm.innerHTML = '<div class="kv"><span><b>' + esc(b.ride.name) + '</b>' + (b.done ? ' <span class="badge">done before</span>' : ' <span class="badge good">not done yet</span>') + '</span>'
+      + '<b class="mono">' + (b.ride.mins ? b.ride.mins + " min" : "—") + (b.ride.focus ? " · " + esc(b.ride.focus) : "") + '</b></div>'
+      + '<p class="small" style="margin-top:6px">Best fit for today&rsquo;s prescription (' + esc(m.want) + ' focus). This is the Wahoo ride to do for today&rsquo;s prescription.</p>'
+      + '<div class="btnrow"><button class="btn ghost small" id="markWahooDone">' + (b.done ? "Mark as not done" : "Mark as done") + '</button>'
+      + '<button class="btn ghost small" id="sendWahooBtn">Send to Wahoo / Garmin / Zwift</button></div>';
+    $("wahooAlts").innerHTML = m.list.slice(1, 3).map(function(x){
+      return esc(x.ride.name) + (x.ride.mins ? " · " + x.ride.mins + " min" : "") + (x.ride.focus ? " · " + esc(x.ride.focus) : "") + (x.done ? " (done)" : "");
+    }).join("<br>") || "";
+    $("markWahooDone").onclick = function(){
+      setWahooDone(b.ride.name, !b.done);
+      renderToday();
+    };
+    $("sendWahooBtn").onclick = function(){ sendWorkoutFlow(b.ride.name); };
+  }
+  /* Xert suggestions */
+  var s = $("suggestionsBox");
+  var sug = DATA.suggestions;
+  var list = (sug && (sug.suggestions || sug.workouts || sug)) || [];
+  if (Array.isArray(list) && list.length){
+    s.innerHTML = list.slice(0, 4).map(function(x){
+      var nm = x.name || x.workout_name || x.title || "Workout";
+      var d = x.duration ? Math.round(x.duration/60) + " min" : "";
+      var xss = (x.xss && (x.xss.total || x.xss)) || x.target_xss;
+      return "· " + esc(nm) + (d ? " — " + d : "") + (xss ? " — " + fmtXss(typeof xss === "number" ? xss : xss.total) + " XSS" : "");
+    }).join("<br>");
+  } else {
+    s.textContent = "No suggestions from Xert right now.";
+  }
+}
+
+/** Renders the weekly and monthly bucket rings, totals, and the plain-words read of what each mix is building.
+ */
+function renderBuckets(){
+  var today = new Date();
+  var ws = mondayOf(today), we = addDays(ws, 6);
+  var ms = new Date(today.getFullYear(), today.getMonth(), 1);
+  var me = new Date(today.getFullYear(), today.getMonth()+1, 0);
+  $("weekRange").textContent = fmtDate(ws) + " – " + fmtDate(we);
+  $("monthRange").textContent = today.toLocaleDateString("en-US", {month:"long", year:"numeric"});
+  var acts = DATA.activities || [];
+  var weekA = sumXss(acts, ws, we), weekP = plannedXss(DATA.calendar, ws, we);
+  var monA = sumXss(acts, ms, me), monP = plannedXss(DATA.calendar, ms, me);
+  $("weekRings").innerHTML =
+    ringBlock("Low", weekA.low, weekP.low, "#2e7d6b") +
+    ringBlock("High", weekA.high, weekP.high, "#b7791f") +
+    ringBlock("Peak", weekA.peak, weekP.peak, "#a63a2e");
+  $("monthRings").innerHTML =
+    ringBlock("Low", monA.low, monP.low, "#2e7d6b") +
+    ringBlock("High", monA.high, monP.high, "#b7791f") +
+    ringBlock("Peak", monA.peak, monP.peak, "#a63a2e");
+  $("weekTotals").innerHTML =
+    '<div class="kv"><span>Done this week</span><b class="mono">' + fmtXss(weekA.total) + ' XSS · ' + weekA.count + ' rides · ' + Math.round(weekA.minutes) + ' min</b></div>'
+    + '<div class="kv"><span>Prescribed this week</span><b class="mono">' + (weekP.total ? fmtXss(weekP.total) + ' XSS' : 'not set in the Xert calendar') + '</b></div>';
+  $("monthTotals").innerHTML =
+    '<div class="kv"><span>Done this month</span><b class="mono">' + fmtXss(monA.total) + ' XSS · ' + monA.count + ' rides · ' + Math.round(monA.minutes) + ' min</b></div>'
+    + '<div class="kv"><span>Prescribed this month</span><b class="mono">' + (monP.total ? fmtXss(monP.total) + ' XSS' : 'not set in the Xert calendar') + '</b></div>';
+  $("weekRead").textContent = bucketRead(weekA, weekP, "week");
+  $("monthRead").textContent = bucketRead(monA, monP, "month");
+}
+/** Writes the plain-words read of a bucket mix: what the Low/High/Peak split is building, and how far through the prescription it is.
+ * @param {Object} a - Actual XSS {low, high, peak, total}.
+ * @param {Object} p - Planned XSS {low, high, peak, total}.
+ * @param {string} label - "week" or "month".
+ * @returns {string} The sentence to show.
+ */
+function bucketRead(a, p, label){
+  if (!a.total) return "Nothing logged yet this " + label + ".";
+  var tot = a.total || 1;
+  var lowS = Math.round(a.low / tot * 100), highS = Math.round(a.high / tot * 100), peakS = Math.round(a.peak / tot * 100);
+  var what;
+  if (lowS >= 70) what = "mostly endurance work — this " + label + " is building your aerobic base.";
+  else if (highS >= 35) what = "a strong threshold block — this " + label + " is building the power you can hold.";
+  else if (peakS >= 15) what = "a punchy block with short hard efforts — this " + label + " is building your top end.";
+  else what = "a balanced mix across endurance, threshold and short efforts.";
+  var vs = "";
+  if (p.total){
+    var pct = Math.round(a.total / p.total * 100);
+    vs = pct >= 100 ? " You’re at " + pct + "% of what was prescribed." :
+         pct >= 70 ? " You’re at " + pct + "% of what was prescribed — nearly there." :
+         " You’re at " + pct + "% of what was prescribed, with room left this " + label + ".";
+  }
+  return "This " + label + " is " + lowS + "% Low, " + highS + "% High and " + peakS + "% Peak — " + what + vs;
+}
+
+/** Renders the fitness & form chart (threshold power trend + weekly load for 12 weeks), the signature bars, and the breakthrough count.
+ */
+function renderFitness(){
+  var hist = DATA.history;
+  var rows = [];
+  if (hist){
+    var arr = hist.history || hist.fitness_history || hist.items || [];
+    if (Array.isArray(arr)) rows = arr;
+  }
+  /* Build weekly points for the last 12 weeks from activities + history. */
+  var today = new Date();
+  var points = [];
+  for (var i = 11; i >= 0; i--){
+    var ws = mondayOf(addDays(today, -7 * i)), we = addDays(ws, 6);
+    var s = sumXss(DATA.activities || [], ws, we);
+    points.push({x: (ws.getMonth()+1) + "/" + ws.getDate(), tp: null, load: s.total});
+  }
+  /* Overlay signature history if available (date -> ftp). */
+  var sigByWeek = {};
+  rows.forEach(function(r){
+    var d = (r.date || r.day || "").slice(0,10);
+    if (!d) return;
+    var ftp = (r.signature && r.signature.ftp) || r.ftp || r.tp;
+    if (ftp) sigByWeek[isoDay(mondayOf(parseDay(d)))] = ftp;
+  });
+  points.forEach(function(p, i){
+    var ws = mondayOf(addDays(today, -7 * (11 - i)));
+    if (sigByWeek[isoDay(ws)] != null) p.tp = sigByWeek[isoDay(ws)];
+  });
+  /* If no history, fall back to the current signature as a single point so the chart still reads. */
+  var sig = (DATA.user && DATA.user.signature) || (DATA.info && DATA.info.signature) || null;
+  if (sig && sig.ftp && points.every(function(p){ return p.tp == null; })){
+    points[points.length-1].tp = sig.ftp;
+  }
+  $("fitnessChart").innerHTML = lineChart(points);
+  var first = points.map(function(p){ return p.tp; }).filter(function(v){ return v != null; })[0];
+  var last = points.map(function(p){ return p.tp; }).filter(function(v){ return v != null; }).pop();
+  if (first != null && last != null && last !== first){
+    var d = last - first;
+    $("fitnessRead").textContent = "Threshold power is " + (d > 0 ? "up " : "down ") + Math.abs(Math.round(d)) + " W over this period (" + Math.round(first) + " → " + Math.round(last) + " W).";
+  } else if (sig && sig.ftp){
+    $("fitnessRead").textContent = "Threshold power is " + Math.round(sig.ftp) + " W. No signature history from Xert yet, so the trend line will fill in as history arrives.";
+  } else {
+    $("fitnessRead").textContent = "No fitness history from Xert yet.";
+  }
+  /* Signature bars */
+  var s2 = sig || {};
+  function sigRow(label, val, unit, max){
+    var v = val == null ? 0 : val;
+    var pct = max ? Math.min(100, v / max * 100) : 0;
+    return '<div class="sigbar"><span>' + esc(label) + '</span>'
+      + '<div class="bar"><i style="width:' + pct.toFixed(1) + '%;background:#1f4e79"></i></div>'
+      + '<span class="val">' + (val == null ? "—" : fmtInt(val) + " " + unit) + '</span></div>';
+  }
+  $("sigBars").innerHTML =
+    sigRow("Threshold (TP)", s2.ftp, "W", 400) +
+    sigRow("Peak (PP)", s2.pp, "W", 1500) +
+    sigRow("HIE", s2.hie, "kJ", 40) +
+    sigRow("Lower thr. (LTP)", s2.ltp, "W", 300);
+  $("sigTp").textContent = s2.ftp != null ? Math.round(s2.ftp) + " W" : "—";
+  $("sigHie").textContent = s2.hie != null ? s2.hie.toFixed(1) + " kJ" : "—";
+  $("sigPp").textContent = s2.pp != null ? Math.round(s2.pp) + " W" : "—";
+  $("sigLtp").textContent = s2.ltp != null ? Math.round(s2.ltp) + " W" : "—";
+  var br = DATA.breakthroughs;
+  var brList = (br && (br.breakthroughs || br)) || [];
+  var recent = Array.isArray(brList) ? brList.filter(function(b){
+    var d = (b.date || b.start_date || "").slice(0,10);
+    return d && d >= isoDay(addDays(today, -89));
+  }) : [];
+  $("sigBreak").textContent = String(recent.length);
+  $("sigUpdated").textContent = sig && sig.ftp
+    ? "From your Xert profile. If any value shows “—”, Xert hasn’t set a signature yet."
+    : "Xert hasn’t set a fitness signature yet — it appears once you have enough rides.";
+}
+
+/** Renders the monthly training calendar heatmap (shade = XSS that day) and the walking summary (Xert + Intervals.icu).
+ */
+function renderHeatmap(){
+  var today = new Date();
+  var y = today.getFullYear(), m = today.getMonth();
+  var first = new Date(y, m, 1), last = new Date(y, m+1, 0);
+  $("heatMonth").textContent = today.toLocaleDateString("en-US", {month:"long", year:"numeric"});
+  var byDay = {};
+  (DATA.activities || []).forEach(function(a){
+    var d = (a.start_date || "").slice(0,10);
+    if (!d) return;
+    var x = (a.summary && a.summary.xss && a.summary.xss.total) || 0;
+    byDay[d] = (byDay[d] || 0) + x;
+  });
+  var max = 0;
+  Object.keys(byDay).forEach(function(k){ if (byDay[k] > max) max = byDay[k]; });
+  function shade(v){
+    if (!v) return "#eee9dc";
+    var f = Math.min(1, v / (max || 1));
+    if (f < 0.25) return "#cfe0d8";
+    if (f < 0.5) return "#9cc4b4";
+    if (f < 0.75) return "#5da08c";
+    return "#2e7d6b";
+  }
+  var html = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(function(d){ return '<div class="dow">' + d + '</div>'; }).join("");
+  var startDow = (first.getDay() + 6) % 7;
+  for (var i = 0; i < startDow; i++) html += '<div class="cell empty"></div>';
+  for (var day = 1; day <= last.getDate(); day++){
+    var dt = new Date(y, m, day);
+    var key = isoDay(dt);
+    var v = byDay[key] || 0;
+    var isToday = key === isoDay(today);
+    html += '<div class="cell' + (isToday ? " today" : "") + '" style="background:' + shade(v) + ';color:' + (v && v/(max||1) >= 0.5 ? "#fff" : "var(--ink-soft)") + '" title="' + key + (v ? " · " + Math.round(v) + " XSS" : " · rest") + '">' + day + '</div>';
+  }
+  $("heatmap").innerHTML = '<div class="heat">' + html + '</div>';
+  /* Walking */
+  var w = $("walkingBox");
+  var ws = mondayOf(today), we = addDays(ws, 6);
+  var walks = (DATA.activities || []).filter(function(a){ return isWalk(a); });
+  var wSum = sumXss(walks, ws, we);
+  var icuWalks = 0, icuMins = 0;
+  if (Array.isArray(DATA.icuActs)){
+    DATA.icuActs.forEach(function(a){
+      var t = (a.type || "").toLowerCase();
+      var d = (a.start_date_local || a.start_date || "").slice(0,10);
+      if (/walk|hike/.test(t) && d >= isoDay(ws) && d <= isoDay(we)){ icuWalks++; icuMins += (a.moving_time || 0)/60; }
+    });
+  }
+  w.innerHTML = '<div class="kv"><span>Walking this week (Xert)</span><b class="mono">' + wSum.count + ' walks · ' + Math.round(wSum.minutes) + ' min · ' + Math.round(wSum.distance) + ' km</b></div>'
+    + '<div class="kv"><span>Walking this week (Intervals.icu)</span><b class="mono">' + icuWalks + ' walks · ' + Math.round(icuMins) + ' min</b></div>'
+    + '<p class="small" style="margin-top:6px">Walking counts alongside cycling in the weekly totals above. Xert doesn&rsquo;t pull walking in well on its own, so Intervals.icu fills the gap.</p>';
+}
+
+/** Renders the HRV watch: last night's HRV, the 7-day average, the baseline, a sparkline against the usual range, and a green/yellow/red status. On yellow or red it says plainly the rider may be run down and proposes an easier swap — it never changes anything itself.
+ */
+function renderHrv(){
+  var body = $("hrvBody"), prop = $("hrvPropose");
+  prop.innerHTML = "";
+  if (!icuReady()){
+    body.innerHTML = icuMode === "proxy"
+      ? '<p class="small">Add your Intervals.icu athlete ID in Settings below to turn the HRV watch on. The API key is already held securely by your Cloudflare Worker, so this browser never needs it. The watch compares your overnight HRV to your own baseline and tells you when to ease off.</p>'
+      : '<p class="small">Add your Intervals.icu athlete ID and API key in Settings below to turn the HRV watch on. It compares your overnight HRV to your own baseline and tells you when to ease off.</p>';
+    return;
+  }
+  var w = DATA.icuWellness;
+  if (!w || !w.length){
+    body.innerHTML = '<p class="small">No wellness data from Intervals.icu for the last 60 days. Check the athlete ID and API key in Settings.</p>';
+    return;
+  }
+  var rows = w.filter(function(r){ return r.hrv != null; }).sort(function(a,b){ return a.id < b.id ? -1 : 1; });
+  if (!rows.length){
+    body.innerHTML = '<p class="small">Intervals.icu has wellness data but no HRV values. HRV comes from your Garmin overnight readings via Intervals.icu.</p>';
+    return;
+  }
+  var last30 = rows.slice(-30);
+  var baseRows = rows.slice(0, Math.max(0, rows.length - 7));
+  var base = baseRows.length ? baseRows.reduce(function(s,r){ return s + r.hrv; }, 0) / baseRows.length : null;
+  if (base == null) base = last30.reduce(function(s,r){ return s + r.hrv; }, 0) / last30.length;
+  var sd = 0;
+  if (baseRows.length > 1){
+    var mean = base;
+    sd = Math.sqrt(baseRows.reduce(function(s,r){ return s + Math.pow(r.hrv - mean, 2); }, 0) / baseRows.length);
+  }
+  var today = last30[last30.length - 1];
+  var last7 = last30.slice(-7);
+  var avg7 = last7.reduce(function(s,r){ return s + r.hrv; }, 0) / last7.length;
+  var dev = base ? (avg7 - base) / (sd || base * 0.15) : 0;
+  var status, statusText;
+  if (dev <= -1.5){ status = "bad"; statusText = "Red — ease off"; }
+  else if (dev <= -0.75){ status = "warn"; statusText = "Yellow — take it easier"; }
+  else { status = "good"; statusText = "Green — train as planned"; }
+  var rhr = today.restingHR != null ? today.restingHR + " bpm" : "—";
+  var sleep = today.sleepSecs != null ? (today.sleepSecs/3600).toFixed(1) + " h" : "—";
+  body.innerHTML =
+    '<div class="stat-row"><div class="stat"><div class="num">' + Math.round(today.hrv) + ' ms</div><div class="lbl">HRV last night</div></div>'
+    + '<div class="stat"><div class="num">' + Math.round(avg7) + ' ms</div><div class="lbl">7-day average</div></div>'
+    + '<div class="stat"><div class="num">' + Math.round(base) + ' ms</div><div class="lbl">Baseline</div></div></div>'
+    + '<div style="margin-top:10px">' + sparkline(last30.map(function(r){ return r.hrv; }), 560, 90, {lo: base - (sd || base*0.1), hi: base + (sd || base*0.1)}) + '</div>'
+    + '<div class="kv"><span>Status</span><b><span class="badge ' + status + '">' + esc(statusText) + '</span></b></div>'
+    + '<div class="kv"><span>Resting heart rate (last night)</span><b class="mono">' + esc(rhr) + '</b></div>'
+    + '<div class="kv"><span>Sleep (last night)</span><b class="mono">' + esc(sleep) + '</b></div>'
+    + '<p class="small" style="margin-top:8px">The shaded band is your usual HRV range. The red dot is last night.</p>';
+  if (status !== "good"){
+    var msg = status === "bad"
+      ? "Your HRV is well below your usual range, which can mean you’re run down or coming down with something. I’d back off today rather than push through."
+      : "Your HRV is below your usual range. Worth taking today easier than planned.";
+    prop.innerHTML = '<div class="notice ' + (status === "bad" ? "bad" : "warn") + '"><b>' + esc(statusText) + '.</b> ' + esc(msg)
+      + '<br><br>Here’s how I’d adjust today: swap the planned workout for an easy endurance ride (Low XSS only, about 45 minutes), and leave the rest of the plan alone.'
+      + '<div class="btnrow" style="margin-top:10px"><button class="btn small" id="hrvSwapBtn">Yes, swap today for an easy ride</button>'
+      + '<button class="btn ghost small" id="hrvKeepBtn">No, keep the plan</button></div></div>';
+    $("hrvSwapBtn").onclick = function(){ proposeEasySwap(); };
+    $("hrvKeepBtn").onclick = function(){ prop.innerHTML = '<p class="small">Kept the plan as it is. The HRV watch will check again tomorrow.</p>'; };
+  }
+}
+
+/** Renders the program in plain English: which plan is active and how far through it is, threshold power, this week's XSS, the last breakthrough, and the three 2027 races.
+ */
+function renderProgram(){
+  var box = $("programPlain");
+  var p = DATA.program;
+  var u = DATA.user || {};
+  var sig = u.signature || (DATA.info && DATA.info.signature) || {};
+  var today = new Date();
+  var weekA = sumXss(DATA.activities || [], mondayOf(today), addDays(mondayOf(today), 6));
+  var lines = [];
+  if (p && (p.plan_name || p.name || p.target_date || p.goal)){
+    var nm = p.plan_name || p.name || "your plan";
+    lines.push("You’re on <b>" + esc(nm) + "</b>" + (p.target_date ? " (target " + esc(String(p.target_date).slice(0,10)) + ")" : "") + ".");
+    if (p.progress != null) lines.push("You’re " + Math.round(p.progress * 100) + "% through it.");
+  } else {
+    lines.push("No Forecast AI plan is active in Xert right now. Your training is following your current targets and the workouts Xert suggests each day.");
+  }
+  if (sig.ftp) lines.push("Threshold power is <b>" + Math.round(sig.ftp) + " W</b>" + (u.freshness ? ", and you’re feeling <b>" + esc(u.freshness) + "</b>" : "") + ".");
+  lines.push("This week you’ve done <b>" + fmtXss(weekA.total) + " XSS</b> across " + weekA.count + " rides.");
+  var br = (DATA.breakthroughs && (DATA.breakthroughs.breakthroughs || DATA.breakthroughs)) || [];
+  if (Array.isArray(br) && br.length){
+    var last = br[br.length - 1];
+    var d = (last.date || last.start_date || "").slice(0,10);
+    lines.push("Your last breakthrough was " + (d ? "on " + d : "recently") + " — a ride where you went past what your signature said you could do, so it went up.");
+  }
+  lines.push("Next up: the three 2027 races — Old Tucson 10’er (Jan 16), 24 Hours in the Old Pueblo (Feb 12–14) and Whiskey Off-Road (May 1–2). Run the optimizer below to see which program gets you furthest.");
+  box.innerHTML = "<p>" + lines.join("</p><p>") + "</p>";
+}
+
+/* ---------------- Confirm modal ---------------- */
+var modalCb = null;
+/** Shows the confirm modal with a title, body HTML and confirm label, and runs the callback only if the rider confirms. Every change in the app goes through here.
+ * @param {string} title - The modal title.
+ * @param {string} bodyHTML - The modal body (already escaped where it contains user data).
+ * @param {string} [confirmLabel="Yes, do it"] - The confirm button label.
+ * @param {Function} onConfirm - Called only when the rider confirms.
+ */
+function showConfirm(title, bodyHTML, confirmLabel, onConfirm){
+  $("modalTitle").textContent = title;
+  $("modalBody").innerHTML = bodyHTML;
+  $("modalConfirm").textContent = confirmLabel || "Yes, do it";
+  modalCb = onConfirm;
+  show($("modalBack"));
+}
+/** Hides the confirm modal and clears the pending callback.
+ */
+function closeModal(){ hide($("modalBack")); modalCb = null; }
+$("modalCancel").onclick = closeModal;
+$("modalConfirm").onclick = function(){
+  var cb = modalCb;
+  closeModal();
+  if (cb) cb();
+};
+$("modalBack").addEventListener("click", function(e){ if (e.target === $("modalBack")) closeModal(); });
+
+/* ---------------- Optimizer ---------------- */
+var RACES = [
+  {key:"tucson", name:"Old Tucson 10’er", date:"2027-01-16", type:"MTB-XC", terrain:"Hilly", duration:600, note:"10-hour MTB lap race"},
+  {key:"pueblo", name:"24 Hours in the Old Pueblo", date:"2027-02-12", type:"MTB-XC", terrain:"Hilly", duration:480, note:"Team entry — your share of the riding"},
+  {key:"whiskey", name:"Whiskey Off-Road Omnium", date:"2027-05-01", type:"Gravel Race", terrain:"Mountainous", duration:300, note:"50 mi MTB Sat + 40 mi gravel Sun"}
+];
+var optimizerResult = null;
+
+/** Returns the HTML listing the three 2027 race programs (date, type, terrain, duration) shown under the optimizer.
+ * @returns {string} HTML markup.
+ */
+function optimizerForm(){
+  return RACES.map(function(r){
+    return '<div class="kv"><span><b>' + esc(r.name) + '</b><br><span class="small">' + esc(r.note) + '</span></span>'
+      + '<span class="mono" style="text-align:right">' + esc(r.date) + '<br>' + esc(r.type) + ' · ' + esc(r.terrain) + '<br>' + r.duration + ' min</span></div>';
+  }).join("");
+}
+/** Previews all three 2027 race programs with Xert's Forecast AI (plan/create/preview) and renders the comparison. When a preview isn't rated "fine" it tries one easier lever (Polar specificity) as an alternative. Nothing is created — preview only.
+ * @returns {Promise<void>}
+ */
+async function runOptimizer(){
+  var box = $("optimizerBox");
+  var btn = $("runOptimizerBtn");
+  btn.disabled = true;
+  $("applyPlanBtn").disabled = true;
+  box.innerHTML = '<p class="small">Previewing three plans with Xert&rsquo;s Forecast AI…</p>';
+  var rows = [];
+  for (var i = 0; i < RACES.length; i++){
+    var r = RACES[i];
+    var body = {type:"event", target_date:r.date, event_type:r.type, terrain:r.terrain, duration:r.duration, specificity:"Mixed"};
+    try {
+      var prev = await xertPost("/oauth/v2/plan/create/preview", body);
+      rows.push({race:r, preview:prev, variant:null});
+      var rating = (prev && (prev.rating || prev.assessment && prev.assessment.rating)) || "";
+      if (rating && rating !== "fine"){
+        /* Try one easier lever: Polar specificity often makes the plan achievable. */
+        try {
+          var alt = await xertPost("/oauth/v2/plan/create/preview", Object.assign({}, body, {specificity:"Polar"}));
+          rows[rows.length-1].variant = alt;
+        } catch(e2){ /* keep the first preview */ }
+      }
+    } catch(e){
+      if (e.code === "insufficient_scope" || e.status === 403){
+        showScopeNote();
+        box.innerHTML = '<p>The optimizer needs the <span class="mono">plan:write</span> scope, which your My App preset doesn&rsquo;t allow yet. See the note above.</p>';
+        btn.disabled = false;
+        return;
+      }
+      rows.push({race:r, preview:null, error:e.message, variant:null});
+    }
+  }
+  optimizerResult = rows;
+  renderOptimizer(rows);
+  btn.disabled = false;
+}
+/** Pulls the rating, weekly XSS, weekly hours and note out of a plan preview, tolerating the several shapes the response can take.
+ * @param {Object} p - The preview response (or null).
+ * @returns {{rating: string, weekly: string, hours: string, note: string}} The summary.
+ */
+function previewSummary(p){
+  if (!p) return {rating:"—", weekly:"—", hours:"—", note:""};
+  var rating = p.rating || (p.assessment && p.assessment.rating) || (p.result && p.result.rating) || "—";
+  var weekly = p.weekly_xss || p.weeklyXss || (p.plan && p.plan.weekly_xss) || (p.assessment && p.assessment.weekly_xss);
+  var hours = p.weekly_hours || p.weeklyHours || (p.plan && p.plan.weekly_hours) || (p.assessment && p.assessment.weekly_hours);
+  var note = p.message || p.assessment_text || (p.assessment && p.assessment.text) || "";
+  if (p.before_start) note += (note ? " " : "") + "Before the plan starts you follow the Pre-Plan Maintenance Program.";
+  return {rating: String(rating), weekly: weekly != null ? fmtXss(weekly) + " XSS / wk" : "—", hours: hours != null ? (+hours).toFixed(1) + " h / wk" : "—", note: note};
+}
+/** Renders the optimizer comparison table and the recommendation (the most achievable program that best improves everything). Enables "Use the recommended program" only when a program scored above zero.
+ * @param {Array} rows - One entry per race: {race, preview, variant, error}.
+ */
+function renderOptimizer(rows){
+  var box = $("optimizerBox");
+  var html = '<table><thead><tr><th>Program</th><th>Rating</th><th>Weekly load</th><th>Hours</th><th>What Xert says</th></tr></thead><tbody>';
+  var best = null;
+  rows.forEach(function(row){
+    var s = previewSummary(row.preview);
+    var vs = row.variant ? previewSummary(row.variant) : null;
+    var badge = s.rating === "fine" ? "good" : (s.rating === "—" ? "" : "warn");
+    html += '<tr><td><b>' + esc(row.race.name) + '</b><br><span class="small">' + esc(row.race.date) + ' · ' + esc(row.race.type) + '</span></td>'
+      + '<td><span class="badge ' + badge + '">' + esc(s.rating) + '</span></td>'
+      + '<td class="mono">' + esc(s.weekly) + '</td><td class="mono">' + esc(s.hours) + '</td>'
+      + '<td>' + (row.error ? esc(row.error) : esc(s.note || "—"))
+      + (vs ? '<br><span class="small">With Polar specificity: <span class="badge ' + (vs.rating === "fine" ? "good" : "warn") + '">' + esc(vs.rating) + '</span> ' + esc(vs.weekly) + ', ' + esc(vs.hours) + '</span>' : '')
+      + '</td></tr>';
+    var score = (s.rating === "fine" ? 2 : (s.rating === "—" ? 0 : 1));
+    if (vs && vs.rating === "fine") score = 2;
+    if (!best || score > best.score) best = {race: row.race, score: score, preview: row.preview, variant: row.variant};
+  });
+  html += '</tbody></table>';
+  if (best && best.score > 0){
+    var fine = best.score === 2;
+    html += '<div class="notice ' + (fine ? "good" : "warn") + '" style="margin-top:12px"><b>Recommendation: ' + esc(best.race.name) + '.</b> '
+      + (fine
+        ? 'It&rsquo;s achievable as previewed, and it builds all-round fitness — the Mixed plan works your threshold, endurance and top end together, which is what you want with three different races ahead. The other two are still worth doing; this is the program that best gets you there.'
+        : 'It&rsquo;s the closest to achievable of the three, but Xert flags it — see the rating above. The Polar variant is the easier lever to pull. Nothing has been created; use the button below only if you want this program, and it will ask you to confirm first.')
+      + '</div>';
+    $("applyPlanBtn").disabled = false;
+    $("applyPlanBtn").onclick = function(){ applyPlan(best); };
+    $("optimizerNote").textContent = "“Use the recommended program” creates that Forecast AI plan in Xert. It will replace your current plan, and it asks you to confirm first.";
+  } else {
+    $("optimizerNote").textContent = "None of the three previews came back achievable. That usually means the target dates are too soon for the load — try the optimizer again after your fitness builds, or pick a longer build-up.";
+  }
+  box.innerHTML = html;
+}
+/** Asks the rider to confirm creating the recommended program in Xert, then creates it (plan/create). Warns that it replaces the current plan.
+ * @param {Object} best - The recommended program {race, score, preview, variant}.
+ */
+function applyPlan(best){
+  var body = {type:"event", target_date:best.race.date, event_type:best.race.type, terrain:best.race.terrain, duration:best.race.duration, specificity:"Mixed"};
+  showConfirm("Create this program in Xert?",
+    '<p>This creates a Forecast AI <b>Event</b> plan for <b>' + esc(best.race.name) + '</b> (target ' + esc(best.race.date) + ', ' + esc(best.race.type) + ', ' + esc(best.race.terrain) + ', about ' + best.race.duration + ' minutes).</p>'
+    + '<p><b>This replaces your current Xert plan.</b> Your past activities and signature are not affected — only the plan going forward.</p>'
+    + '<p>Nothing else changes. You can delete or change the plan later from Xert&rsquo;s Program page.</p>',
+    "Yes, create this program",
+    async function(){
+      try {
+        await xertPost("/oauth/v2/plan/create", body);
+        toast("Program created in Xert. Refreshing…");
+        await loadAll(); renderAll();
+      } catch(e){
+        toast("Couldn’t create the plan: " + e.message, 6000);
+      }
+    });
+}
+/** Shows the note telling the rider the app needs the plan:write / devices:write scopes and how to enable the fuller "What it may do" preset in Xert's My App page.
+ */
+function showScopeNote(){
+  var n = $("scopeNote");
+  n.innerHTML = "This needs the <b>plan:write</b> and <b>devices:write</b> scopes, which your My App preset doesn’t allow yet. Open Xert → Integrations → My App → My App Info and choose the fuller “What it may do” preset, then disconnect and connect again.";
+  show(n);
+}
+
+/* ---------------- Change actions ---------------- */
+/** Returns today's item from the Xert calendar, or null when today isn't in it. Needed to replace or ease today's workout.
+ * @returns {Object|null} Today's calendar item.
+ */
+function todayCalendarItem(){
+  var cal = DATA.calendar;
+  if (!cal) return null;
+  var items = cal.calendar || cal.items || cal.days || [];
+  if (!Array.isArray(items)) return null;
+  var today = isoDay(new Date());
+  for (var i = 0; i < items.length; i++){
+    var d = (items[i].date || items[i].day || items[i].start_date || "").slice(0,10);
+    if (d === today) return items[i];
+  }
+  return null;
+}
+/** Returns the path Xert uses to identify a workout, from whichever field the response carries.
+ * @param {Object} w - The workout.
+ * @returns {string|null} The workout path, or null when there is none.
+ */
+function workoutPath(w){
+  if (!w) return null;
+  return w.path || w.workout_path || w.workout_id || w.id || null;
+}
+/** Lets the rider change only today's XSS targets (Low/High/Peak), after a confirm. Tomorrow goes back to the plan.
+ */
+function overrideTargetsFlow(){
+  var t = (DATA.targets && DATA.targets.daily) || (DATA.targets && DATA.targets.target_xss) || (DATA.info && DATA.info.target_xss) || {low:0, high:0, peak:0};
+  showConfirm("Change today’s XSS targets?",
+    '<p>Current targets: <b class="mono">Low ' + fmtXss(t.low) + ' · High ' + fmtXss(t.high) + ' · Peak ' + fmtXss(t.peak) + '</b>.</p>'
+    + '<div class="fieldrow"><div><label for="otLow">Low XSS</label><input type="number" id="otLow" value="' + Math.round(t.low || 0) + '"></div>'
+    + '<div><label for="otHigh">High XSS</label><input type="number" id="otHigh" value="' + Math.round(t.high || 0) + '"></div></div>'
+    + '<label for="otPeak">Peak XSS</label><input type="number" id="otPeak" value="' + Math.round(t.peak || 0) + '">'
+    + '<p class="small" style="margin-top:8px">This overrides only today. Tomorrow goes back to the plan. You can reset it any time.</p>',
+    "Yes, change today’s targets",
+    async function(){
+      var body = {target_xss: {low: +$("otLow").value || 0, high: +$("otHigh").value || 0, peak: +$("otPeak").value || 0}};
+      try {
+        await xertPost("/oauth/v2/training/targets", body);
+        toast("Today’s targets updated.");
+        await loadAll(); renderAll();
+      } catch(e){ toast("Couldn’t change the targets: " + e.message, 6000); }
+    });
+}
+/** Lets the rider replace today's planned workout with one of Xert's suggestions (or make today a Magic Buckets day when there are no suggestions). Runs a preview first, then asks for a second confirmation.
+ */
+function replaceWorkoutFlow(){
+  var item = todayCalendarItem();
+  if (!item || !item.path){
+    toast("Couldn’t find today in the Xert calendar, so there’s nothing to replace. Check the calendar on Xert.", 6000);
+    return;
+  }
+  var sug = DATA.suggestions;
+  var list = (sug && (sug.suggestions || sug.workouts || sug)) || [];
+  if (!Array.isArray(list) || !list.length){
+    showConfirm("Replace today’s workout?",
+      '<p>Xert didn’t return any alternative workouts for today, so there’s nothing to swap in. You can make today a <b>Magic Buckets day</b> instead — no fixed workout, you fill the Low / High / Peak buckets as you ride.</p>',
+      "Yes, make today a Magic Buckets day",
+      async function(){ await magicBucketsDay(item.path); });
+    return;
+  }
+  var opts = list.slice(0, 5).map(function(x, i){
+    var nm = x.name || x.workout_name || x.title || "Workout";
+    var d = x.duration ? Math.round(x.duration/60) + " min" : "";
+    return '<label style="display:flex;gap:8px;align-items:center;font-weight:400;margin:6px 0"><input type="radio" name="rwPick" value="' + i + '"' + (i === 0 ? " checked" : "") + '> <span>' + esc(nm) + (d ? " · " + d : "") + '</span></label>';
+  }).join("");
+  showConfirm("Replace today’s workout?",
+    '<p>Today&rsquo;s planned workout will be replaced with the one you pick. The old workout is gone from the plan for today.</p>' + opts
+    + '<p class="small">A preview runs first — you’ll see exactly what changes before it happens.</p>',
+    "Preview the replacement",
+    async function(){
+      var picked = document.querySelector('input[name="rwPick"]:checked');
+      var w = list[+picked.value];
+      var path = workoutPath(w);
+      if (!path){ toast("That workout has no path Xert can use. Pick another.", 5000); return; }
+      try {
+        var prev = await xertPost("/oauth/v2/calendar/" + encodeURIComponent(item.path) + "/replace/preview", {workout: path});
+        var sum = (prev && (prev.summary || prev.message)) || "Replace today’s workout with “" + (w.name || w.workout_name || "workout") + "”.";
+        showConfirm("Confirm the replacement",
+          '<p>' + esc(String(sum)) + '</p><p class="small">This changes today only.</p>',
+          "Yes, replace it",
+          async function(){
+            await xertPost("/oauth/v2/calendar/" + encodeURIComponent(item.path) + "/replace", {workout: path});
+            toast("Today’s workout replaced.");
+            await loadAll(); renderAll();
+          });
+      } catch(e){ toast("Couldn’t preview the replacement: " + e.message, 6000); }
+    });
+}
+/** Makes today a Magic Buckets day (no fixed workout; fill the buckets as you ride), after a preview and a confirm.
+ * @param {string} path - The calendar item path for today.
+ * @returns {Promise<void>}
+ */
+async function magicBucketsDay(path){
+  try {
+    var prev = await xertPost("/oauth/v2/calendar/" + encodeURIComponent(path) + "/magic-buckets/preview", {});
+    var sum = (prev && (prev.summary || prev.message)) || "Make today a Magic Buckets day — no fixed workout; fill the Low / High / Peak buckets as you ride.";
+    showConfirm("Make today a Magic Buckets day?",
+      '<p>' + esc(String(sum)) + '</p>', "Yes, make it a Magic Buckets day",
+      async function(){
+        await xertPost("/oauth/v2/calendar/" + encodeURIComponent(path) + "/magic-buckets", {});
+        toast("Today is now a Magic Buckets day.");
+        await loadAll(); renderAll();
+      });
+  } catch(e){ toast("Couldn’t make today a Magic Buckets day: " + e.message, 6000); }
+}
+/** The HRV watch's easy swap: picks the easiest alternative from Xert's suggestions (most Low XSS, least total) and asks the rider to confirm swapping today for it. Falls back to a Magic Buckets day when there is no alternative.
+ */
+function proposeEasySwap(){
+  var item = todayCalendarItem();
+  if (!item || !item.path){
+    toast("Couldn’t find today in the Xert calendar, so there’s no workout to swap. Check the calendar on Xert.", 6000);
+    return;
+  }
+  var sug = DATA.suggestions;
+  var list = (sug && (sug.suggestions || sug.workouts || sug)) || [];
+  var easy = null;
+  if (Array.isArray(list) && list.length){
+    var scored = list.map(function(x){
+      var xss = (x.xss && (x.xss.total || 0)) || x.target_xss || 0;
+      var low = (x.xss && x.xss.low) || 0;
+      return {w: x, total: xss, lowShare: xss ? low / xss : 0};
+    }).sort(function(a,b){ return (b.lowShare - a.lowShare) || (a.total - b.total); });
+    easy = scored[0].w;
+  }
+  if (easy){
+    var path = workoutPath(easy);
+    showConfirm("Swap today for an easy ride?",
+      '<p>Swap today&rsquo;s planned workout for <b>' + esc(easy.name || easy.workout_name || "an easy endurance ride") + '</b> (Low XSS only, about ' + (easy.duration ? Math.round(easy.duration/60) + ' minutes' : '45 minutes') + '). The rest of the plan stays exactly as it is.</p>',
+      "Yes, swap today",
+      async function(){
+        try {
+          await xertPost("/oauth/v2/calendar/" + encodeURIComponent(item.path) + "/replace/preview", {workout: path});
+          await xertPost("/oauth/v2/calendar/" + encodeURIComponent(item.path) + "/replace", {workout: path});
+          toast("Today swapped for an easy ride. Rest up.");
+          await loadAll(); renderAll();
+        } catch(e){ toast("Couldn’t swap the workout: " + e.message, 6000); }
+      });
+  } else {
+    showConfirm("Swap today for an easy ride?",
+      '<p>No easy alternative came back from Xert, so the swap is: make today a <b>Magic Buckets day</b> and ride easy — Low XSS only, about 45 minutes. The rest of the plan stays as it is.</p>',
+      "Yes, make today easy",
+      async function(){ await magicBucketsDay(item.path); });
+  }
+}
+/** Lets the rider send a workout to Garmin, Wahoo or Zwift. Lists the rider's workout players from Xert (falling back to the three names), runs a send preview, then asks for confirmation.
+ * @param {string} [rideName] - Display name for the Wahoo ride being sent, if any.
+ */
+async function sendWorkoutFlow(rideName){
+  var wotd = (DATA.info && DATA.info.wotd) || null;
+  var path = workoutPath(wotd);
+  var sug = DATA.suggestions;
+  var list = (sug && (sug.suggestions || sug.workouts || sug)) || [];
+  if (!path && Array.isArray(list) && list.length) path = workoutPath(list[0]);
+  if (!path){
+    toast("There’s no Xert workout to send right now — no workout of the day and no suggestions.", 6000);
+    return;
+  }
+  var players = null;
+  try { players = await xertGet("/oauth/v2/workout-players"); } catch(e){ players = null; }
+  var dests = [];
+  if (players){
+    var arr = players.players || players.workout_players || players || [];
+    if (Array.isArray(arr)) dests = arr.map(function(p){ return p.name || p.type || String(p); });
+  }
+  if (!dests.length) dests = ["Garmin", "Wahoo", "Zwift"];
+  var opts = dests.map(function(d, i){
+    return '<label style="display:flex;gap:8px;align-items:center;font-weight:400;margin:6px 0"><input type="radio" name="swDest" value="' + esc(d) + '"' + (i === 0 ? " checked" : "") + '> <span>' + esc(d) + '</span></label>';
+  }).join("");
+  showConfirm("Send a workout to your device?",
+    '<p>Send <b>' + esc((wotd && (wotd.name || wotd.workout_name)) || rideName || "today’s workout") + '</b> to:</p>' + opts
+    + '<p class="small">A preview runs first — you’ll see exactly what will be sent before it happens.</p>',
+    "Preview sending it",
+    async function(){
+      var dest = (document.querySelector('input[name="swDest"]:checked') || {}).value || dests[0];
+      try {
+        var prev = await xertPost("/oauth/v2/workouts/" + encodeURIComponent(path) + "/send/preview", {destination: dest});
+        var sum = (prev && (prev.summary || prev.message)) || ("Send this workout to " + dest + ".");
+        showConfirm("Confirm sending it",
+          '<p>' + esc(String(sum)) + '</p>', "Yes, send it to " + dest,
+          async function(){
+            await xertPost("/oauth/v2/workouts/" + encodeURIComponent(path) + "/send", {destination: dest});
+            toast("Workout sent to " + dest + ".");
+          });
+      } catch(e){
+        if (e.code === "insufficient_scope" || e.status === 403) showScopeNote();
+        toast("Couldn’t send the workout: " + e.message, 6000);
+      }
+    });
+}
+
+/* ---------------- Settings ---------------- */
+/** Reflects the Intervals.icu mode in Settings: in proxy mode the API key field is disabled (the Worker holds the key) and the page says so; in direct mode both fields are editable.
+ */
+function updateIcuSettingsUI(){
+  /* Reflects the Intervals.icu mode in Settings. In proxy mode the API key
+     is held by the Cloudflare Worker, so the key field is disabled and the
+     page says so plainly; only the athlete ID is asked for. In direct mode
+     the rider enters both, as before. */
+  var keyInput = $("icuKey");
+  var lede = $("settingsLede");
+  if (icuMode === "proxy"){
+    keyInput.value = "";
+    keyInput.disabled = true;
+    keyInput.placeholder = "Held securely by your Cloudflare Worker — not needed here";
+    lede.textContent = "Intervals.icu is connected through your Cloudflare Worker, which holds the API key as a secret — it never enters this browser. Your Wahoo ride list lives only in this browser. Nothing here is sent anywhere except to Xert and Intervals.icu (via the Worker) when you load data.";
+    var c = icuCreds();
+    $("icuStatus").textContent = c.id ? "Intervals.icu via Cloudflare Worker — athlete ID saved in this browser." : "";
+  } else {
+    keyInput.disabled = false;
+    keyInput.placeholder = "API key from your Intervals.icu account page";
+    lede.textContent = "Intervals.icu and your Wahoo ride list live only in this browser. Nothing here is sent anywhere except to Xert and Intervals.icu when you load data.";
+  }
+}
+/** Restores the saved Settings into the form (Intervals.icu details, Wahoo list) and updates the Intervals.icu UI for the current mode.
+ */
+function restoreSettings(){
+  $("icuId").value = localStorage.getItem(LS.icuId) || "";
+  $("icuKey").value = localStorage.getItem(LS.icuKey) || "";
+  var wl = getWahooList();
+  if (wl.length){
+    $("wahooList").value = wl.map(function(r){ return r.name + " | " + (r.mins ? r.mins + " min" : "") + (r.focus ? " | " + r.focus : ""); }).join("\n");
+    $("wahooCount").textContent = wl.length + " rides saved";
+  }
+  updateIcuSettingsUI();
+  if (icuMode === "direct"){
+    var c = icuCreds();
+    $("icuStatus").textContent = (c.id && c.key) ? "Intervals.icu details saved in this browser." : "";
+  }
+}
+$("saveIcuBtn").onclick = function(){
+  var id = $("icuId").value.trim(), key = $("icuKey").value.trim();
+  if (!id){ $("icuStatus").textContent = "Enter your Intervals.icu athlete ID."; return; }
+  if (icuMode === "proxy"){
+    /* Proxy mode: the Worker holds the key, so only the athlete ID is saved.
+       Any key typed here is not kept — it must never enter this browser. */
+    localStorage.setItem(LS.icuId, id);
+    localStorage.removeItem(LS.icuKey);
+    $("icuStatus").textContent = "Saved. Loading HRV and walking from Intervals.icu (via your Cloudflare Worker)…";
+  } else {
+    if (!key){ $("icuStatus").textContent = "Enter both the athlete ID and the API key."; return; }
+    localStorage.setItem(LS.icuId, id);
+    localStorage.setItem(LS.icuKey, key);
+    $("icuStatus").textContent = "Saved. Loading HRV and walking from Intervals.icu…";
+  }
+  loadAll().then(renderAll).catch(function(e){ toast("Intervals.icu: " + e.message, 5000); });
+};
+$("clearIcuBtn").onclick = function(){
+  localStorage.removeItem(LS.icuId); localStorage.removeItem(LS.icuKey);
+  $("icuId").value = ""; $("icuKey").value = ""; $("icuStatus").textContent = "Cleared.";
+  DATA.icuWellness = null; DATA.icuActs = null; renderHrv(); renderHeatmap();
+};
+$("saveWahooBtn").onclick = function(){
+  var rides = parseWahooList($("wahooList").value);
+  localStorage.setItem(LS.wahoo, JSON.stringify(rides));
+  $("wahooCount").textContent = rides.length + " rides saved";
+  toast(rides.length ? rides.length + " Wahoo rides saved." : "No rides found — check the format: Name | 60 min | threshold");
+  renderToday();
+};
+$("refreshBtn").onclick = async function(){
+  $("refreshBtn").disabled = true;
+  try { await loadAll(); renderAll(); toast("Refreshed."); }
+  catch(e){ toast("Refresh failed: " + e.message, 5000); }
+  $("refreshBtn").disabled = false;
+};
+$("runOptimizerBtn").onclick = runOptimizer;
+$("overrideTargetsBtn").onclick = overrideTargetsFlow;
+$("replaceWorkoutBtn").onclick = replaceWorkoutFlow;
+$("sendWorkoutBtn").onclick = function(){ sendWorkoutFlow(); };
+$("howBtn").onclick = function(){ $("howBox").classList.toggle("hidden"); };
+$("connectBtn").onclick = startConnect;
+$("connectBtn2").onclick = startConnect;
+$("disconnectBtn").onclick = disconnect;
+
+/* ---------------- Render all + init ---------------- */
+/** Re-renders every dashboard section from the loaded data, and resets the optimizer to its un-run state.
+ */
+function renderAll(){
+  renderToday();
+  renderBuckets();
+  renderFitness();
+  renderHeatmap();
+  renderHrv();
+  renderProgram();
+  $("optimizerBox").innerHTML = '<p class="small">Run it when you&rsquo;re ready — it previews three plans, which takes a few seconds.</p>' + optimizerForm();
+  $("applyPlanBtn").disabled = true;
+}
+/** Startup: detects the Intervals.icu proxy, restores Settings, handles a sign-in return, updates the connection UI, and loads and renders the dashboard when connected.
+ * @returns {Promise<void>}
+ */
+async function init(){
+  /* Detect the Intervals.icu proxy first, so Settings and the HRV watch
+     know whether the API key lives in the Worker or in this browser. */
+  await detectIcuProxy();
+  restoreSettings();
+  await handleAuthReturn();
+  setConnUI();
+  if (isConnected()){
+    try {
+      await loadAll();
+      renderAll();
+    } catch(e){
+      var n = $("loadError");
+      n.textContent = "Couldn’t load your Xert data: " + e.message;
+      show(n);
+    }
+  }
+}
+document.addEventListener("DOMContentLoaded", init);
+</script>
+</body>
+</html>

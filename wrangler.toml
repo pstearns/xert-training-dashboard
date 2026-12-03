@@ -1,0 +1,44 @@
+# Cloudflare Pages configuration for the Xert Training Dashboard.
+#
+# Deploy with (from this directory):
+#   wrangler pages deploy . --project-name xert-training-dashboard
+# Or connect this repo in the Cloudflare dashboard (Workers & Pages) and let
+# Pages deploy on every push to main.
+#
+# The site is the repository root: index.html, callback, and the
+# functions/ directory (the Intervals.icu proxy). No build step, no
+# build command, no output directory beyond the root.
+#
+# Custom domain for the personal instance: myxert.logixforgeai.com
+# (Peter's domain LogixForgeAI.com, subdomain myxert.)
+# Pages custom domains are attached to the project, not set in this file.
+# Attach it with:
+#   wrangler pages domain add myxert.logixforgeai.com --project-name xert-training-dashboard
+# or in the dashboard: Workers & Pages -> xert-training-dashboard ->
+# Custom domains -> Set up a custom domain.
+# DNS: LogixForgeAI.com must point the myxert subdomain at this Pages
+# project. If the domain's DNS is on Cloudflare, Pages adds the record for
+# you; otherwise add a CNAME for myxert pointing at
+# xert-training-dashboard.pages.dev.
+# Once the domain is live, the app's Xert redirect URI for the hosted copy
+# is https://myxert.logixforgeai.com/callback — add exactly that as a
+# Redirect in Xert My App Info (in addition to the localhost ones). The app
+# builds the redirect from location.origin + "/callback", so the hosted
+# instance uses the custom domain automatically.
+# Cloudflare Access (the login lock for the personal instance) is also
+# attached to myxert.logixforgeai.com — see README.md.
+#
+# Secrets (set these yourself — never put them in this file or in git):
+#   wrangler pages secret put INTERVALS_ICU_API_KEY --project-name xert-training-dashboard
+# That is the Intervals.icu API key the functions/api/intervals proxy uses.
+# Without it the proxy answers 503 and the dashboard falls back to asking
+# for the key in Settings (direct-browser mode).
+#
+# Locking the personal instance to one person is done with Cloudflare
+# Access (Zero Trust) in the Cloudflare dashboard, not in code:
+#   Zero Trust -> Access -> Applications -> add the Pages URL, allow only
+#   your email. See README.md.
+
+name = "xert-training-dashboard"
+pages_build_output_dir = "."
+compatibility_date = "2026-12-01"

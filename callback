@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Connecting…</title></head>
+<body>
+<p>Connecting…</p>
+<script>
+(function(){
+  // Fallback for plain `python3 -m http.server`: Xert returns to /callback,
+  // which has no file of its own. Capture the one-time code here, hand it
+  // to the app via sessionStorage, and go back to the app. The code is
+  // short-lived and is never put anywhere except this browser.
+  var q = new URLSearchParams(location.search);
+  var data = {code: q.get("code"), state: q.get("state"), error: q.get("error")};
+  try { sessionStorage.setItem("xert.pending_auth", JSON.stringify(data)); } catch(e){}
+  location.replace("/");
+})();
+</script>
+</body>
+</html>

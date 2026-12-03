@@ -1,0 +1,225 @@
+# Xert Training Dashboard
+
+A web app for one rider's Xert data. Log in and immediately see what was
+prescribed, what you've done, and where you are — weekly and monthly
+buckets, today's prescription with a matching Wahoo ride, your program in
+plain English, and an HRV watch that suggests backing off when you're run
+down. It can also change things in Xert (adjust the plan, replace a
+workout, send a workout to Garmin / Wahoo / Zwift), but only with a preview
+and your confirmation first. Nothing is ever auto-adjusted.
+
+## Features
+
+- **Weekly + monthly buckets** — Low / High / Peak XSS, prescribed vs done,
+  as circular rings, plus a plain-words read of what each mix is building.
+- **Today** — XSS targets as rings, freshness, training status, workout of
+  the day, Xert's suggestions, and the best-matching Wahoo ride for the
+  prescription (it prefers rides you haven't done yet).
+- **Fitness & form** — threshold power trend and weekly training load for
+  the last 12 weeks, plus a visual of your fitness signature (TP, HIE, PP,
+  LTP) and your breakthrough count.
+- **Training calendar** — a monthly heatmap (shade = XSS that day), and
+  walking counted alongside cycling.
+- **HRV watch** — overnight HRV, resting heart rate and sleep from
+  Intervals.icu, compared with your own baseline. Green means train as
+  planned, yellow means ease off, red means rest. On yellow or red it says
+  so plainly and proposes an easier swap — it never changes the plan itself.
+- **Program, in plain English** — which plan is active, how far through it
+  you are, threshold power, this week's XSS, your last breakthrough.
+- **Program optimizer** — previews your three 2027 race programs with
+  Xert's Forecast AI (Old Tucson 10'er, 24 Hours in the Old Pueblo, Whiskey
+  Off-Road) and recommends the one that best improves everything, not just
+  one race. It only previews; creating a program asks you to confirm first.
+- **Change actions, each previewed and confirmed** — override today's XSS
+  targets, replace today's workout (or make it a Magic Buckets day), send a
+  workout to Garmin / Wahoo / Zwift, adapt or create a plan.
+
+## Architecture
+
+Single page (HTML + CSS + JavaScript). No build step, no npm packages, no
+frameworks, no backend, no database. There is **no server that stores user
+data** — everything is read live in your own browser:
+
+- **Xert** — the app signs you in with OAuth 2.0 + PKCE (your own My App,
+  a public client, no secret). Tokens live only in your browser
+  (localStorage). Only the `/oauth/v2/` endpoints are called.
+- **Intervals.icu** — two modes, both read-only (wellness + activities):
+  - *Direct mode (default):* the browser calls Intervals.icu with Basic
+    auth, using the athlete ID + API key you enter in Settings. This is how
+    the public repo works out of the box, with no deployment.
+  - *Proxy mode:* when the app is deployed on Cloudflare, a same-origin
+    Worker (`functions/api/intervals`) holds the API key as a secret and
+    adds the Authorization header server-side. The browser never sees the
+    key. The app detects the proxy automatically at startup.
+- **Wahoo / SYSTM rides** — you paste a short list in Settings (one ride
+  per line: `Name | 60 min | threshold`). It lives only in your browser.
+
+## Run it locally (nothing to install)
+
+```sh
+python3 serve.py
+```
+
+Then open <http://localhost:8000> and click **Connect to Xert**. Sign in to
+Xert, approve, and the dashboard loads your data.
+
+(Or `python3 -m http.server 8000` — the `callback` file handles the
+sign-in return.)
+
+### Connect the rest
+
+- **Intervals.icu** (HRV watch + walking): in Settings, enter your athlete
+  ID and API key (from your Intervals.icu account page). Stored only in
+  this browser. In proxy mode (Cloudflare deployment) only the athlete ID
+  is needed — the key is held by the Worker.
+- **Wahoo / SYSTM rides**: in Settings, paste the short list — the rides in
+  your current SYSTM plan calendar plus favourites you actually ride. One
+  line per ride: name, duration, focus. Don't paste the whole ~352-workout
+  catalogue; there is no bulk export for it, and the short list is all the
+  dashboard needs to pick an undone ride that fits each day's prescription.
+
+### If sign-in fails with `invalid_scope`
+
+Your My App preset doesn't allow `plan:write` / `devices:write` yet. In
+Xert: Integrations → My App → My App Info → choose the fuller **"What it
+may do"** preset, then disconnect and connect again.
+
+## For other riders
+
+This repo is public so any rider can use it with their own Xert data.
+Nothing is shared — each rider connects their own accounts, and no data is
+stored on any server.
+
+1. Clone or download this repo.
+2. Create your own My App on Xert: Integrations → My App. Copy your
+   Client ID (it starts with `xa_`).
+3. In `index.html`, replace the `CLIENT_ID` value (marked in the Config
+   section at the top of the script) with your own Client ID. Your My App
+   only connects your account — nobody else's.
+4. Run it locally (`python3 serve.py`, open <http://localhost:8000>) or
+   deploy it to Cloudflare Pages (below, using your own domain and your own
+   Client ID).
+5. In Settings, enter your own Intervals.icu athlete ID + API key, and
+   paste your own Wahoo ride list. Each is stored only in your browser.
+6. If you deploy it on Cloudflare and want the key kept server-side, set
+   your own `INTERVALS_ICU_API_KEY` Worker secret (below) — the app will
+   detect the proxy and use it automatically.
+
+## Security model
+
+- **No backend, no database, no server-stored data.** Tokens, the
+  Intervals.icu key (direct mode only) and the Wahoo list live only in the
+  rider's own browser. The hosted copy is static files plus the
+  Intervals.icu proxy Function.
+- **Xert Client ID is a public client ID.** It is in the code by design
+  (OAuth + PKCE, no secret). It can only connect the account that owns that
+  My App — it cannot connect anyone else's Xert account.
+- **Intervals.icu key** (direct mode) is a long-lived credential that gives
+  full access to that Intervals.icu account. Keep it in your own browser
+  only. On the Cloudflare deployment it is held as an encrypted Worker
+  secret instead, and the browser never sees it.
+- **The proxy is not an open proxy.** It only forwards the two read
+  endpoints the dashboard uses (`athlete/{id}/wellness`,
+  `athlete/{id}/activities`), only accepts GET, and sets no CORS headers,
+  so only pages on the same origin can call it.
+- **No change is ever automatic.** Every write to Xert (create/adapt a
+  plan, replace a workout, override today's targets, send a workout) runs a
+  preview first and asks you to confirm.
+- **Revoking access:** disconnect the app in Xert (Integrations →
+  Connected Apps) or delete it on the My App page; regenerate the
+  Intervals.icu API key on your Intervals.icu account page. See
+  [SECURITY.md](SECURITY.md).
+
+## Deploy it on Cloudflare (personal instance)
+
+The personal instance runs on Cloudflare Pages at
+**https://myxert.logixforgeai.com**, behind a Cloudflare Access login
+(only Peter can open it), with the Intervals.icu key in a Worker secret.
+
+### 1. Deploy to Pages
+
+```sh
+# from this directory (install wrangler first: npm install -g wrangler)
+wrangler login
+wrangler pages deploy . --project-name xert-training-dashboard
+```
+
+Or connect this repo in the Cloudflare dashboard (Workers & Pages → Create
+→ Pages → Connect to Git) and let Pages deploy on every push to `main`.
+No build command, no output directory beyond the repository root.
+
+### 2. Attach the custom domain
+
+```sh
+wrangler pages domain add myxert.logixforgeai.com --project-name xert-training-dashboard
+```
+
+Or in the dashboard: Workers & Pages → xert-training-dashboard → Custom
+domains → Set up a custom domain → `myxert.logixforgeai.com`.
+
+DNS: LogixForgeAI.com must point the `myxert` subdomain at this Pages
+project. If the domain's DNS is on Cloudflare, Pages adds the record for
+you; otherwise add a CNAME for `myxert` pointing at
+`xert-training-dashboard.pages.dev`.
+
+### 3. Tell Xert about the hosted redirect
+
+The app builds its OAuth redirect URI from `location.origin + "/callback"`,
+so for the hosted copy it is:
+
+```
+https://myxert.logixforgeai.com/callback
+```
+
+Add **exactly that** as a Redirect in Xert → Integrations → My App → My
+App Info, in addition to the localhost ones (`http://localhost/callback`
+and `http://127.0.0.1/callback`). Without it, sign-in on the hosted copy
+fails with a redirect mismatch. (Xert allows the browser to call the API
+from registered web origins, so the hosted origin works once the redirect
+is registered.)
+
+### 4. Set the Intervals.icu Worker secret
+
+The proxy (`functions/api/intervals`) reads the key from the
+`INTERVALS_ICU_API_KEY` secret. Set it yourself — never paste the key in
+chat, in a file, or in git. Type it at the prompt when asked:
+
+```sh
+wrangler pages secret put INTERVALS_ICU_API_KEY --project-name xert-training-dashboard
+```
+
+Or in the dashboard: Workers & Pages → xert-training-dashboard →
+Settings → Environment variables → Add variable → name
+`INTERVALS_ICU_API_KEY`, value your key, type **Secret (encrypt)**.
+
+Without the secret the proxy answers 503 and the dashboard falls back to
+asking for the key in Settings (direct-browser mode). With it set, the app
+detects the proxy at startup and the key never enters the browser.
+
+### 5. Lock it behind Cloudflare Access
+
+Cloudflare Access is configured in the Cloudflare dashboard, not in code
+(Zero Trust, free for up to 50 users):
+
+1. Zero Trust → Access → Applications → Add an application → Self-hosted.
+2. Application domain: `myxert.logixforgeai.com`.
+3. Add a policy that allows only your email (e.g. Allow → Emails → your
+   email address), and save.
+4. Open `https://myxert.logixforgeai.com` — Cloudflare asks you to sign in
+   (one-time code to your email) before the page loads. That login is
+   separate from the Xert sign-in inside the app.
+
+## Development
+
+- No build step. Edit `index.html` and refresh. Run `python3 serve.py`
+  and open <http://localhost:8000>.
+- Code style: plain JavaScript (ES2019, no frameworks), JSDoc on every
+  function, plain-words error messages, `esc()` for anything rendered with
+  `innerHTML`. See [CONTRIBUTING.md](CONTRIBUTING.md).
+- Never put a token, key, secret or password in the code, in a commit, or
+  in a pull request. The Xert Client ID is the one exception — it is a
+  public client ID by design.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
