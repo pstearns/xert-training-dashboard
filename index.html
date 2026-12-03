@@ -132,12 +132,11 @@ p{margin:0 0 10px}
 /* Today is the lead card: it answers "what do I do today", so it carries
    a restrained accent edge that draws the eye without shouting. */
 #todayCard{border-left:3px solid var(--accent)}
+/* Freshness is its own slim strip on top: just the three stats, no bulk. */
+#freshCard{padding:14px 22px}
+#freshCard .stat-row{margin:0}
 .card h2{margin-bottom:4px}
 .card .lede{color:var(--muted);font-size:14px;margin-bottom:12px}
-.hero{
-  display:grid;grid-template-columns:1.5fr 1fr;gap:16px;
-}
-@media (max-width:820px){.hero{grid-template-columns:1fr}}
 .stat-row{display:flex;gap:22px;flex-wrap:wrap;margin:10px 0 4px}
 .stat .num{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:28px;font-weight:600;line-height:1.1}
 .stat .lbl{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
@@ -153,7 +152,6 @@ p{margin:0 0 10px}
 .bp svg{display:block}
 .bp-label{font-weight:600;font-size:14px}
 .bp-total{font-size:13px;color:var(--muted)}
-.bp-empty{font-size:13px;color:var(--muted);margin:0;max-width:220px}
 .buckets-legend{justify-content:center}
 .buckets-legend .sw{border-radius:50%}
 .bar{height:8px;background:var(--track);border-radius:99px;overflow:hidden}
@@ -270,48 +268,19 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:18px 0}
     <div id="loadError" class="notice bad hidden"></div>
     <div id="scopeNote" class="notice warn hidden"></div>
 
-    <div class="hero">
-      <section class="card" id="todayCard">
-        <h2>Today</h2>
-        <p class="lede" id="todayDate"></p>
-        <div class="stat-row">
-          <div class="stat"><div class="num" id="todayXss">—</div><div class="lbl">XSS target</div></div>
-          <div class="stat"><div class="num" id="todayFresh">—</div><div class="lbl">Freshness</div></div>
-          <div class="stat"><div class="num" id="todayStars">—</div><div class="lbl">Training status</div></div>
-        </div>
-        <hr class="sep">
-        <div id="wotdBox"></div>
-        <hr class="sep">
-        <h3>Today&rsquo;s Wahoo ride</h3>
-        <div id="wahooMatch"></div>
-        <div id="wahooAlts" class="small" style="margin-top:6px"></div>
-        <hr class="sep">
-        <h3>Xert&rsquo;s suggestions</h3>
-        <div id="suggestionsBox" class="small">Loading&hellip;</div>
-        <hr class="sep">
-        <div class="btnrow">
-          <button class="btn ghost small" id="overrideTargetsBtn">Change targets</button>
-          <button class="btn ghost small" id="replaceWorkoutBtn">Replace workout</button>
-          <button class="btn ghost small" id="sendWorkoutBtn">Send workout</button>
-        </div>
-      </section>
+    <!-- Freshness: its own top element -->
+    <section class="card" id="freshCard">
+      <div class="stat-row">
+        <div class="stat"><div class="num" id="todayXss">—</div><div class="lbl">XSS target</div></div>
+        <div class="stat"><div class="num" id="todayFresh">—</div><div class="lbl">Freshness</div></div>
+        <div class="stat"><div class="num" id="todayStars">—</div><div class="lbl">Training status</div></div>
+      </div>
+    </section>
 
-      <section class="card" id="sigCard">
-        <h2>Your signature</h2>
-        <p class="lede" id="sigUpdated"></p>
-        <div class="sigbars" id="sigBars"></div>
-        <hr class="sep">
-        <div class="kv"><span>Threshold power (TP)</span><b class="mono" id="sigTp">—</b></div>
-        <div class="kv"><span>High intensity energy (HIE)</span><b class="mono" id="sigHie">—</b></div>
-        <div class="kv"><span>Peak power (PP)</span><b class="mono" id="sigPp">—</b></div>
-        <div class="kv"><span>Lower threshold (LTP)</span><b class="mono" id="sigLtp">—</b></div>
-        <div class="kv"><span>Breakthroughs (last 90 days)</span><b class="mono" id="sigBreak">—</b></div>
-      </section>
-    </div>
-
-    <section class="card" style="margin-top:16px">
-      <h2>Buckets</h2>
-      <p class="lede">Low, High and Peak XSS — today, this week, this month.</p>
+    <!-- Today + Buckets, one card: the triangle on top, today's workout below -->
+    <section class="card" id="todayCard" style="margin-top:16px">
+      <h2>Today</h2>
+      <p class="lede" id="todayDate"></p>
       <div id="bucketsTri" class="buckets-tri"></div>
       <div class="legend buckets-legend" style="margin-top:12px">
         <span><span class="sw" style="background:var(--low)"></span>Low</span>
@@ -322,6 +291,35 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:18px 0}
         <p class="small" id="weekReadLine" style="margin:0 0 6px"></p>
         <p class="small" id="monthReadLine" style="margin:0"></p>
       </div>
+      <hr class="sep">
+      <div id="wotdBox"></div>
+      <hr class="sep">
+      <h3>Today&rsquo;s Wahoo ride</h3>
+      <div id="wahooMatch"></div>
+      <div id="wahooAlts" class="small" style="margin-top:6px"></div>
+      <hr class="sep">
+      <h3>Xert&rsquo;s suggestions</h3>
+      <div id="suggestionsBox" class="small">Loading&hellip;</div>
+      <hr class="sep">
+      <div class="btnrow">
+        <button class="btn ghost small" id="overrideTargetsBtn">Change targets</button>
+        <button class="btn ghost small" id="replaceWorkoutBtn">Replace workout</button>
+        <button class="btn ghost small" id="sendWorkoutBtn">Send workout</button>
+        <button class="btn ghost small" id="sickBtn">Sick today</button>
+      </div>
+      <div id="sickNote" style="margin-top:10px"></div>
+    </section>
+
+    <section class="card" id="sigCard" style="margin-top:16px">
+      <h2>Your signature</h2>
+      <p class="lede" id="sigUpdated"></p>
+      <div class="sigbars" id="sigBars"></div>
+      <hr class="sep">
+      <div class="kv"><span>Threshold power (TP)</span><b class="mono" id="sigTp">—</b></div>
+      <div class="kv"><span>High intensity energy (HIE)</span><b class="mono" id="sigHie">—</b></div>
+      <div class="kv"><span>Peak power (PP)</span><b class="mono" id="sigPp">—</b></div>
+      <div class="kv"><span>Lower threshold (LTP)</span><b class="mono" id="sigLtp">—</b></div>
+      <div class="kv"><span>Breakthroughs (last 90 days)</span><b class="mono" id="sigBreak">—</b></div>
     </section>
 
     <div class="grid two" style="margin-top:16px">
@@ -340,11 +338,14 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:18px 0}
         <p class="lede" id="heatMonth"></p>
         <div id="heatmap"></div>
         <div class="legend" id="heatLegend"><span>Shade = XSS that day. Darker = more strain.</span></div>
-        <hr class="sep">
-        <h3>Walking, alongside cycling</h3>
-        <div id="walkingBox" class="small">Loading&hellip;</div>
       </section>
     </div>
+
+    <!-- Intervals card: only shown when Intervals.icu is connected -->
+    <section class="card hidden" id="intervalsCard" style="margin-top:16px">
+      <h2>Intervals</h2>
+      <div id="intervalsBody"></div>
+    </section>
 
     <div class="grid two" style="margin-top:16px">
       <section class="card" id="hrvCard">
@@ -505,7 +506,8 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:18px 0}
    prescription with the best-matching Wahoo ride, the fitness signature and
    a fitness/form chart, a training calendar heatmap, the program in plain
    English, a program optimizer across your races, an HRV watch from
-   Intervals.icu, and walking counted alongside cycling.
+   Intervals.icu, and a sick-day button that marks the day and, with your
+   confirmation, rests it.
 
    How it connects
    ----------------
@@ -578,7 +580,9 @@ var LS = {
   wahooDone: "xert.wahoo_done",
   wahooToken: "xert.wahoo_token",
   races: "xert.races",
-  theme: "xert.theme"
+  theme: "xert.theme",
+  sick: "xert.sick_days",
+  tpHistory: "xert.tp_history"
 };
 var SS = { verifier: "xert.code_verifier", state: "xert.state", pending: "xert.pending_auth" };
 
@@ -1029,6 +1033,13 @@ var xertGet = function(path){ return xertFetch(path); };
 var xertPost = function(path, body){
   return xertFetch(path, {method: "POST", body: body == null ? null : JSON.stringify(body)});
 };
+/** DELETEs one Xert /oauth/v2/ endpoint (used to remove an override).
+ * @param {string} path - The API path.
+ * @returns {Promise<Object|null>} The parsed JSON response (null for 204 No Content).
+ */
+var xertDelete = function(path){
+  return xertFetch(path, {method: "DELETE"});
+};
 
 /* ---------------- Intervals.icu client ----------------
    Two modes, both read-only (wellness + activities):
@@ -1115,14 +1126,6 @@ async function icuFetch(path){
 async function loadWellness(days){
   var to = new Date(), from = addDays(to, -(days || 60));
   return icuFetch("/athlete/" + encodeURIComponent(icuCreds().id) + "/wellness?oldest=" + isoDay(from) + "&newest=" + isoDay(to));
-}
-/** Loads Intervals.icu activities for the last N days (used to count walking, which Xert doesn't pull in well).
- * @param {number} [days=31] - How many days back to load.
- * @returns {Promise<Array>} The activities.
- */
-async function loadIcuActivities(days){
-  var to = new Date(), from = addDays(to, -(days || 31));
-  return icuFetch("/athlete/" + encodeURIComponent(icuCreds().id) + "/activities?oldest=" + isoDay(from) + "&newest=" + isoDay(to));
 }
 
 /* ---------------- Wahoo library ---------------- */
@@ -1321,7 +1324,7 @@ function matchWahoo(target, wotd){
 
 /* ---------------- Data loading ---------------- */
 var DATA = {user:null, info:null, targets:null, calendar:null, activities:[], history:null,
-  status:null, suggestions:null, breakthroughs:[], program:null, icuWellness:null, icuActs:null};
+  status:null, suggestions:null, breakthroughs:[], program:null, icuWellness:null};
 
 /** Loads everything the dashboard needs from Xert (profile, training info, daily summary, calendar, status, fitness history, suggestions, breakthroughs, activities for the last 90 days, program progress) and, when configured, Intervals.icu wellness and activities. A 404 on an optional endpoint is treated as "not available", not an error; other failures are collected and shown.
  * @returns {Promise<void>}
@@ -1367,17 +1370,25 @@ async function loadAll(){
   [results[8], results[9], results[10]].forEach(function(page){
     if (page && page.activities) acts = acts.concat(page.activities);
   });
-  DATA.activities = acts;
+  /* Walking is not counted — buckets are cycling XSS only. */
+  DATA.activities = acts.filter(function(a){
+    var t = (a.activity_type || a.type || "").toLowerCase();
+    return !/walk|hike/.test(t);
+  });
   if (DATA.user) localStorage.setItem(LS.user, JSON.stringify({name: DATA.user.name || DATA.user.username || null}));
+
+  /* Record today's threshold power, so the Fitness & form TP line fills
+     in over time (Xert gives the current signature, not a history). */
+  var sigNow = (DATA.user && DATA.user.signature) || (DATA.info && DATA.info.signature) || null;
+  if (sigNow && sigNow.ftp) recordTp(sigNow.ftp);
 
   /* Program progress — optional; if Xert has no plan it 404s and we fall back. */
   DATA.program = await safe(xertGet("/oauth/v2/plan/progress"), "Program progress");
 
-  /* Intervals.icu wellness + activities (only if configured for the current mode:
+  /* Intervals.icu wellness (only if configured for the current mode:
      proxy mode needs just the athlete ID, direct mode needs the ID and the key). */
   if (icuReady()){
-    DATA.icuWellness = await safe(loadWellness(60), "Intervals.icu wellness");
-    DATA.icuActs = await safe(loadIcuActivities(31), "Intervals.icu activities");
+    DATA.icuWellness = await safe(loadWellness(90), "Intervals.icu wellness");
   }
   var errBox = $("loadError");
   if (errs.length){
@@ -1442,14 +1453,6 @@ function plannedXss(cal, from, to){
 function isRide(a){
   var t = (a.activity_type || a.type || "").toLowerCase();
   return /cycl|ride|bik|virtual/.test(t);
-}
-/** True when an activity is a walk or hike, by its type string.
- * @param {Object} a - The activity.
- * @returns {boolean} Whether it is a walk.
- */
-function isWalk(a){
-  var t = (a.activity_type || a.type || "").toLowerCase();
-  return /walk|hike/.test(t);
 }
 
 /* ---------------- SVG helpers ---------------- */
@@ -1607,6 +1610,11 @@ function renderToday(){
   $("todayFresh").textContent = u.freshness || (info && info.freshness) || "—";
   var stars = u.training_status || (info && info.training_status);
   $("todayStars").textContent = (stars != null) ? ("★".repeat(Math.round(stars)) + "☆".repeat(Math.max(0, 5 - Math.round(stars)))) : "—";
+  /* Sick day: label the button and show the indicator. */
+  var sb = $("sickBtn");
+  if (sb) sb.textContent = isSickToday() ? "Feeling better" : "Sick today";
+  var sn = $("sickNote");
+  if (sn) sn.innerHTML = isSickToday() ? '<p class="small"><span class="badge bad">Sick today</span></p>' : "";
   /* The Today rings live in the combined Buckets graphic (renderBuckets),
      so this card keeps only the workout, Wahoo match and suggestions. */
   var w = $("wotdBox");
@@ -1658,9 +1666,10 @@ function renderToday(){
 
 /** Renders the combined Buckets graphic: one triangle of stacked rings for
  * Today (top, centred), This week (bottom-left) and This month
- * (bottom-right), each with its label and total. A period with nothing
- * planned shows a compact line instead of rings. The plain-words read for
- * the week and month sits below the triangle.
+ * (bottom-right), each with its label and total. The rings always render,
+ * even when a period is empty — the empty outlines read as fillable
+ * circles. The plain-words read for the week and month sits below the
+ * triangle.
  */
 function renderBuckets(){
   var today = new Date();
@@ -1675,12 +1684,10 @@ function renderBuckets(){
   var todayPlanned = tx ? (tx.total || (tx.low || 0) + (tx.high || 0) + (tx.peak || 0)) : 0;
   var weekA = sumXss(acts, ws, we), weekP = plannedXss(DATA.calendar, ws, we);
   var monA = sumXss(acts, ms, me), monP = plannedXss(DATA.calendar, ms, me);
-  /* One period of the triangle: rings + label + total, or a compact line
-     when nothing is planned (empty rings read as placeholders). */
+  /* One period of the triangle: rings + label + total. The rings always
+     render, even when nothing is planned — the empty outlines read as
+     fillable circles, not placeholders. */
   function period(cls, label, buckets, actualTotal, plannedTotal, totalLine){
-    if (!plannedTotal){
-      return '<div class="bp ' + cls + '"><div class="bp-label">' + esc(label) + '</div><p class="bp-empty">Nothing planned in the Xert calendar yet.</p></div>';
-    }
     return '<div class="bp ' + cls + '">' + stackedRingsSVG(buckets, actualTotal, 120)
       + '<div class="bp-label">' + esc(label) + '</div>'
       + '<div class="bp-total">' + totalLine + '</div></div>';
@@ -1729,16 +1736,39 @@ function bucketRead(a, p, label){
   return "This " + label + " is " + lowS + "% Low, " + highS + "% High and " + peakS + "% Peak — " + what + vs;
 }
 
+/* ---------------- Threshold power history ----------------
+   Xert gives the current signature, not a history — so the TP line was a
+   single dot. Each successful data load records today's TP (one entry per
+   day, kept 12 weeks), and the Fitness & form chart plots that history.
+   It syncs via KV like the rest of Settings. */
+/** Returns the recorded TP history, oldest first.
+ * @returns {Array<{date: string, tp: number}>} The history. */
+function getTpHistory(){
+  try { var h = JSON.parse(localStorage.getItem(LS.tpHistory) || "[]"); return Array.isArray(h) ? h : []; } catch(e){ return []; }
+}
+/** Records today's threshold power (one entry per day; updates today's
+ * value if it changed). Keeps at most 12 weeks (84 entries).
+ * @param {number} tp - Threshold power in watts. */
+function recordTp(tp){
+  if (tp == null || isNaN(tp)) return;
+  var h = getTpHistory(), today = isoDay(new Date()), tpR = Math.round(tp);
+  var i = -1;
+  h.forEach(function(e, idx){ if (e.date === today) i = idx; });
+  if (i >= 0){
+    if (h[i].tp === tpR) return;
+    h[i].tp = tpR;
+  } else {
+    h.push({date: today, tp: tpR});
+  }
+  var cutoff = isoDay(addDays(new Date(), -83));
+  h = h.filter(function(e){ return e.date >= cutoff; });
+  localStorage.setItem(LS.tpHistory, JSON.stringify(h));
+  saveServerSettings();
+}
 /** Renders the fitness & form chart (threshold power trend + weekly load for 12 weeks), the signature bars, and the breakthrough count.
  */
 function renderFitness(){
-  var hist = DATA.history;
-  var rows = [];
-  if (hist){
-    var arr = hist.history || hist.fitness_history || hist.items || [];
-    if (Array.isArray(arr)) rows = arr;
-  }
-  /* Build weekly points for the last 12 weeks from activities + history. */
+  /* Build weekly points for the last 12 weeks from activities. */
   var today = new Date();
   var points = [];
   for (var i = 11; i >= 0; i--){
@@ -1746,19 +1776,18 @@ function renderFitness(){
     var s = sumXss(DATA.activities || [], ws, we);
     points.push({x: (ws.getMonth()+1) + "/" + ws.getDate(), tp: null, load: s.total});
   }
-  /* Overlay signature history if available (date -> ftp). */
-  var sigByWeek = {};
-  rows.forEach(function(r){
-    var d = (r.date || r.day || "").slice(0,10);
-    if (!d) return;
-    var ftp = (r.signature && r.signature.ftp) || r.ftp || r.tp;
-    if (ftp) sigByWeek[isoDay(mondayOf(parseDay(d)))] = ftp;
-  });
+  /* TP line: the recorded history. For each week, the latest TP recorded
+     on or before that week's end — so the line fills in day by day. */
+  var tpHist = getTpHistory();
   points.forEach(function(p, i){
-    var ws = mondayOf(addDays(today, -7 * (11 - i)));
-    if (sigByWeek[isoDay(ws)] != null) p.tp = sigByWeek[isoDay(ws)];
+    var we = addDays(mondayOf(addDays(today, -7 * (11 - i))), 6);
+    var best = null;
+    tpHist.forEach(function(e){
+      if (e.date <= isoDay(we) && (best == null || e.date > best.date)) best = e;
+    });
+    if (best) p.tp = best.tp;
   });
-  /* If no history, fall back to the current signature as a single point so the chart still reads. */
+  /* If nothing is recorded yet, fall back to the current signature as a single point so the chart still reads. */
   var sig = (DATA.user && DATA.user.signature) || (DATA.info && DATA.info.signature) || null;
   if (sig && sig.ftp && points.every(function(p){ return p.tp == null; })){
     points[points.length-1].tp = sig.ftp;
@@ -1770,7 +1799,7 @@ function renderFitness(){
     var d = last - first;
     $("fitnessRead").textContent = "Threshold power is " + (d > 0 ? "up " : "down ") + Math.abs(Math.round(d)) + " W over this period (" + Math.round(first) + " → " + Math.round(last) + " W).";
   } else if (sig && sig.ftp){
-    $("fitnessRead").textContent = "Threshold power is " + Math.round(sig.ftp) + " W. No signature history from Xert yet, so the trend line will fill in as history arrives.";
+    $("fitnessRead").textContent = "Threshold power is " + Math.round(sig.ftp) + " W. The line fills in as you load the dashboard.";
   } else {
     $("fitnessRead").textContent = "No fitness history from Xert yet.";
   }
@@ -1805,7 +1834,7 @@ function renderFitness(){
     : "Xert hasn’t set a fitness signature yet — it appears once you have enough rides.";
 }
 
-/** Renders the monthly training calendar heatmap (shade = XSS that day) and the walking summary (Xert + Intervals.icu).
+/** Renders the monthly training calendar heatmap (shade = XSS that day).
  */
 function renderHeatmap(){
   var today = new Date();
@@ -1850,22 +1879,6 @@ function renderHeatmap(){
      the grid of identical rest cells reads like a placeholder. */
   $("heatLegend").innerHTML = '<span>Shade = XSS that day. Darker = more strain.</span>'
     + (Object.keys(byDay).length ? "" : '<span>No activities logged yet this month — your first ride will shade in here.</span>');
-  /* Walking */
-  var w = $("walkingBox");
-  var ws = mondayOf(today), we = addDays(ws, 6);
-  var walks = (DATA.activities || []).filter(function(a){ return isWalk(a); });
-  var wSum = sumXss(walks, ws, we);
-  var icuWalks = 0, icuMins = 0;
-  if (Array.isArray(DATA.icuActs)){
-    DATA.icuActs.forEach(function(a){
-      var t = (a.type || "").toLowerCase();
-      var d = (a.start_date_local || a.start_date || "").slice(0,10);
-      if (/walk|hike/.test(t) && d >= isoDay(ws) && d <= isoDay(we)){ icuWalks++; icuMins += (a.moving_time || 0)/60; }
-    });
-  }
-  w.innerHTML = '<div class="kv"><span>Walking this week (Xert)</span><b class="mono">' + wSum.count + ' walks · ' + Math.round(wSum.minutes) + ' min · ' + Math.round(wSum.distance) + ' km</b></div>'
-    + '<div class="kv"><span>Walking this week (Intervals.icu)</span><b class="mono">' + icuWalks + ' walks · ' + Math.round(icuMins) + ' min</b></div>'
-    + '<p class="small" style="margin-top:6px">Walking counts alongside cycling in the weekly totals above. Xert doesn&rsquo;t pull walking in well on its own, so Intervals.icu fills the gap.</p>';
 }
 
 /** Renders the HRV watch: last night's HRV, the 7-day average, the baseline, a sparkline against the usual range, and a green/yellow/red status. On yellow or red it says plainly the rider may be run down and proposes an easier swap — it never changes anything itself.
@@ -1913,11 +1926,14 @@ function renderHrv(){
     + '<div class="stat"><div class="num">' + Math.round(avg7) + ' ms</div><div class="lbl">7-day average</div></div>'
     + '<div class="stat"><div class="num">' + Math.round(base) + ' ms</div><div class="lbl">Baseline</div></div></div>'
     + '<div style="margin-top:10px">' + sparkline(last30.map(function(r){ return r.hrv; }), 560, 90, {lo: base - (sd || base*0.1), hi: base + (sd || base*0.1)}) + '</div>'
-    + '<div class="kv"><span>Status</span><b><span class="badge ' + status + '">' + esc(statusText) + '</span></b></div>'
+    + '<div class="kv"><span>Status</span><b><span class="badge ' + status + '">' + esc(statusText) + '</span>' + (isSickToday() ? ' <span class="small">Sick today.</span>' : '') + '</b></div>'
     + '<div class="kv"><span>Resting heart rate (last night)</span><b class="mono">' + esc(rhr) + '</b></div>'
     + '<div class="kv"><span>Sleep (last night)</span><b class="mono">' + esc(sleep) + '</b></div>'
     + '<p class="small" style="margin-top:8px">Shaded band: your usual range. Red dot: last night.</p>';
-  if (status !== "good"){
+  if (isSickToday() && status === "good"){
+    /* HRV looks fine but the rider is sick — rest, not "train as planned". */
+    prop.innerHTML = '<div class="notice bad"><b>Sick today.</b> Rest, even though HRV looks fine.</div>';
+  } else if (status !== "good"){
     var msg = status === "bad"
       ? "Your HRV is well below usual. You may be run down. Back off today."
       : "Your HRV is below usual. Take today easier.";
@@ -1928,6 +1944,115 @@ function renderHrv(){
     $("hrvSwapBtn").onclick = function(){ proposeEasySwap(); };
     $("hrvKeepBtn").onclick = function(){ prop.innerHTML = '<p class="small">Plan kept. Checking again tomorrow.</p>'; };
   }
+}
+
+/* ---------------- Intervals card ----------------
+   Fitness (CTL), Fatigue (ATL), Form (TSB), eFTP, sleep, resting HR, ramp
+   rate and SpO2, all from the Intervals.icu wellness data already fetched
+   for the HRV watch. The card shows only when Intervals.icu is connected;
+   otherwise it stays hidden with no empty state. Rows with no data are
+   omitted silently. */
+/** Extracts the eFTP for a wellness row from its per-sport sportInfo.
+ * @param {Object} row - A wellness row.
+ * @returns {number|null} The eFTP in watts, or null when there is none. */
+function eftpOf(row){
+  if (!row) return null;
+  if (row.eftp != null) return +row.eftp;
+  var si = row.sportInfo;
+  if (typeof si === "string"){ try { si = JSON.parse(si); } catch(e){ si = null; } }
+  if (si && typeof si === "object"){
+    var s = si.Ride || si.ride || si.Cycling || null;
+    if (!s){
+      for (var k in si){ if (si[k] && si[k].eftp != null){ s = si[k]; break; } }
+    }
+    if (s && s.eftp != null) return +s.eftp;
+  }
+  return null;
+}
+/** Returns a small line chart of daily eFTP, with the current value
+ * labelled at the last point.
+ * @param {Array<{x: string, v: number}>} points - Daily eFTP points.
+ * @returns {string} SVG markup. */
+function eftpChart(points){
+  var w = 560, h = 90, pad = {l: 6, r: 44, t: 8, b: 8};
+  var vals = points.map(function(p){ return p.v; });
+  var min = Math.min.apply(null, vals), max = Math.max.apply(null, vals);
+  if (max - min < 5){ min -= 3; max += 3; }
+  function X(i){ return pad.l + (w - pad.l - pad.r) * (points.length <= 1 ? 0.5 : i / (points.length - 1)); }
+  function Y(v){ return pad.t + (h - pad.t - pad.b) * (1 - (v - min) / (max - min)); }
+  var s = '<svg viewBox="0 0 ' + w + ' ' + h + '" style="width:100%;height:auto" role="img" aria-label="eFTP chart">';
+  var d = "";
+  points.forEach(function(p, i){ d += (d ? " L" : "M") + X(i).toFixed(1) + " " + Y(p.v).toFixed(1); });
+  s += '<path d="' + d + '" fill="none" stroke="' + cssVar("--accent") + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
+  var li = points.length - 1, last = points[li];
+  s += '<circle cx="' + X(li).toFixed(1) + '" cy="' + Y(last.v).toFixed(1) + '" r="3.5" fill="' + cssVar("--accent") + '"/>';
+  s += '<text x="' + (X(li) + 6).toFixed(1) + '" y="' + (Y(last.v) + 3).toFixed(1) + '" font-size="11" fill="' + cssVar("--accent") + '" font-family="IBM Plex Mono, monospace">' + Math.round(last.v) + ' W</text>';
+  s += '</svg>';
+  return s;
+}
+/** Renders the Intervals card from the wellness data. Shows only when
+ * Intervals.icu is connected (the wellness call succeeded). */
+function renderIntervals(){
+  var card = $("intervalsCard"), body = $("intervalsBody");
+  var w = DATA.icuWellness;
+  if (!icuReady() || !w || !w.length){
+    if (card) card.classList.add("hidden");
+    return;
+  }
+  var rows = w.filter(function(r){ return r.id; }).sort(function(a, b){ return a.id < b.id ? -1 : 1; });
+  if (!rows.length){
+    if (card) card.classList.add("hidden");
+    return;
+  }
+  var last = rows[rows.length - 1];
+  var last7 = rows.slice(-7);
+  function avg(rs, f){
+    var vs = rs.map(function(r){ return r[f]; }).filter(function(v){ return v != null; });
+    return vs.length ? vs.reduce(function(s, v){ return s + v; }, 0) / vs.length : null;
+  }
+  function kv(label, val){ return '<div class="kv"><span>' + label + '</span><b class="mono">' + val + '</b></div>'; }
+  var html = "";
+  var ctl = last.ctl, atl = last.atl;
+  if (ctl != null) html += kv("Fitness (CTL)", Math.round(ctl));
+  if (atl != null) html += kv("Fatigue (ATL)", Math.round(atl));
+  var tsb = (ctl != null && atl != null) ? ctl - atl : (last.tsb != null ? last.tsb : null);
+  if (tsb != null) html += kv("Form (TSB)", (tsb > 0 ? "+" : "") + Math.round(tsb));
+  var rr = last.rampRate;
+  if (rr != null) html += kv("Ramp rate", (rr > 0 ? "+" : "") + rr.toFixed(1) + " / week");
+  var sleep = last.sleepSecs != null ? last.sleepSecs / 3600 : null;
+  var sleepAvg = avg(last7, "sleepSecs");
+  if (sleep != null) html += kv("Sleep (last night)", sleep.toFixed(1) + " h" + (sleepAvg != null ? " · 7-day avg " + (sleepAvg / 3600).toFixed(1) + " h" : ""));
+  var rhr = last.restingHR;
+  var rhrAvg = avg(last7, "restingHR");
+  if (rhr != null) html += kv("Resting HR", Math.round(rhr) + " bpm" + (rhrAvg != null ? " · 7-day avg " + Math.round(rhrAvg) + " bpm" : ""));
+  /* SpO2: only when the data exists. */
+  var spo = rows.filter(function(r){ return r.spO2 != null; });
+  if (spo.length){
+    var recent = spo.slice(-7), prior = spo.slice(-14, -7);
+    var rAvg = avg(recent, "spO2"), pAvg = prior.length ? avg(prior, "spO2") : null;
+    var trend = "";
+    if (rAvg != null && pAvg != null){
+      var d = rAvg - pAvg;
+      trend = d >= 0.5 ? " · +" + Math.round(d) : d <= -0.5 ? " · " + Math.round(d) : " · steady";
+    }
+    html += kv("SpO2", Math.round(rAvg) + "%" + trend);
+  }
+  /* eFTP: daily line chart for the last 12 weeks, current value labelled.
+     No eFTP data at all means no chart, silently. */
+  var cutoff = isoDay(addDays(new Date(), -83));
+  var pts = [];
+  rows.forEach(function(r){
+    if (r.id < cutoff) return;
+    var e = eftpOf(r);
+    if (e != null) pts.push({x: r.id.slice(5), v: e});
+  });
+  if (pts.length >= 2){
+    html += '<h3 style="margin-top:12px">eFTP</h3>' + eftpChart(pts);
+  } else if (pts.length === 1){
+    html += kv("eFTP", Math.round(pts[0].v) + " W");
+  }
+  body.innerHTML = html;
+  if (card) card.classList.remove("hidden");
 }
 
 /** Renders the program in plain English: which plan is active and how far through it is, threshold power, this week's XSS, the last breakthrough, and the rider's races (from Settings).
@@ -2159,6 +2284,59 @@ function workoutPath(w){
   if (!w) return null;
   return w.path || w.workout_path || w.workout_id || w.id || null;
 }
+/* ---------------- Sick day ----------------
+   Xert has no "sick" status, so a sick day is a local flag (a list of dates)
+   plus, only with confirmation, a targets override to 0 (rest). The flag
+   syncs via KV like the rest of Settings; no health details are stored. */
+/** Returns the saved sick-day dates (ISO, e.g. "2026-12-03").
+ * @returns {Array<string>} The sick dates. */
+function getSickDays(){
+  try { var d = JSON.parse(localStorage.getItem(LS.sick) || "[]"); return Array.isArray(d) ? d : []; } catch(e){ return []; }
+}
+/** True when today is marked sick.
+ * @returns {boolean} Whether today is a sick day. */
+function isSickToday(){
+  return getSickDays().indexOf(isoDay(new Date())) >= 0;
+}
+/** Marks or clears today as sick, and syncs it.
+ * @param {boolean} sick - Whether today is sick. */
+function setSickToday(sick){
+  var d = getSickDays(), today = isoDay(new Date()), i = d.indexOf(today);
+  if (sick && i < 0) d.push(today);
+  if (!sick && i >= 0) d.splice(i, 1);
+  localStorage.setItem(LS.sick, JSON.stringify(d));
+  saveServerSettings();
+}
+/** The "Sick today" button: marks today sick, then offers (confirm only)
+ * to set today's Xert targets to 0 (rest). When already sick, offers to
+ * clear the day and put today's targets back to the plan. */
+function sickFlow(){
+  if (!isSickToday()){
+    setSickToday(true);
+    renderToday(); renderHrv();
+    showConfirm("Sick today?",
+      '<p>You’re marked sick for today. Set today’s Xert targets to 0 (rest)?</p><p class="small">Only today changes. Tomorrow goes back to the plan.</p>',
+      "Yes, rest today",
+      async function(){
+        try {
+          await xertPost("/oauth/v2/training/targets", {target_xss: {low: 0, high: 0, peak: 0}});
+          toast("Today’s targets set to rest.");
+          await loadAll(); renderAll();
+        } catch(e){ toast("Couldn’t set today’s targets: " + e.message, 6000); }
+      });
+  } else {
+    showConfirm("Feeling better?",
+      '<p>Clear the sick day and put today’s targets back to the plan?</p>',
+      "Yes, clear it",
+      async function(){
+        setSickToday(false);
+        try { await xertDelete("/oauth/v2/training/targets"); }
+        catch(e){ if (e.status !== 404) toast("Couldn’t remove the targets override: " + e.message, 6000); }
+        toast("Sick day cleared.");
+        await loadAll(); renderAll();
+      });
+  }
+}
 /** Lets the rider change only today's XSS targets (Low/High/Peak), after a confirm. Tomorrow goes back to the plan.
  */
 function overrideTargetsFlow(){
@@ -2379,12 +2557,12 @@ $("saveIcuBtn").onclick = function(){
     localStorage.setItem(LS.icuId, id);
     if (key) localStorage.setItem(LS.icuKey, key);
     else localStorage.removeItem(LS.icuKey);
-    $("icuStatus").textContent = "Saved. Loading HRV and walking…";
+    $("icuStatus").textContent = "Saved. Loading HRV…";
   } else {
     if (!key){ $("icuStatus").textContent = "Enter both the athlete ID and the API key."; return; }
     localStorage.setItem(LS.icuId, id);
     localStorage.setItem(LS.icuKey, key);
-    $("icuStatus").textContent = "Saved. Loading HRV and walking…";
+    $("icuStatus").textContent = "Saved. Loading HRV…";
   }
   /* The athlete ID and the key are also synced to the server copy (the
      Xert tokens are never synced). */
@@ -2395,7 +2573,7 @@ $("clearIcuBtn").onclick = function(){
   localStorage.removeItem(LS.icuId); localStorage.removeItem(LS.icuKey);
   $("icuId").value = ""; $("icuKey").value = ""; $("icuStatus").textContent = "Cleared.";
   saveServerSettings();
-  DATA.icuWellness = null; DATA.icuActs = null; renderHrv(); renderHeatmap();
+  DATA.icuWellness = null; renderHrv(); renderHeatmap();
 };
 $("saveWahooBtn").onclick = function(){
   var rides = parseWahooList($("wahooList").value);
@@ -2588,6 +2766,7 @@ $("runOptimizerBtn").onclick = runOptimizer;
 $("overrideTargetsBtn").onclick = overrideTargetsFlow;
 $("replaceWorkoutBtn").onclick = replaceWorkoutFlow;
 $("sendWorkoutBtn").onclick = function(){ sendWorkoutFlow(); };
+$("sickBtn").onclick = sickFlow;
 $("howBtn").onclick = function(){ $("howBox").classList.toggle("hidden"); };
 $("connectBtn").onclick = startConnect;
 $("connectBtn2").onclick = startConnect;
@@ -2601,6 +2780,7 @@ function renderAll(){
   renderBuckets();
   renderFitness();
   renderHeatmap();
+  renderIntervals();
   renderHrv();
   renderProgram();
   $("optimizerBox").innerHTML = '<p class="small">Previews a plan for each race. Takes a few seconds.</p>' + optimizerForm();
@@ -2666,6 +2846,8 @@ function collectSettings(){
     icuId: (localStorage.getItem(LS.icuId) || "").trim(),
     icuKey: (localStorage.getItem(LS.icuKey) || "").trim(),
     wahooToken: getWahooToken(),
+    sickDays: getSickDays(),
+    tpHistory: getTpHistory(),
     theme: currentTheme()
   };
 }
@@ -2681,6 +2863,8 @@ function applySettings(s){
   if (typeof s.icuId === "string") localStorage.setItem(LS.icuId, s.icuId);
   if (typeof s.icuKey === "string") localStorage.setItem(LS.icuKey, s.icuKey);
   if (typeof s.wahooToken === "string") localStorage.setItem(LS.wahooToken, s.wahooToken);
+  if (Array.isArray(s.sickDays)) localStorage.setItem(LS.sick, JSON.stringify(s.sickDays));
+  if (Array.isArray(s.tpHistory)) localStorage.setItem(LS.tpHistory, JSON.stringify(s.tpHistory));
   if (s.theme === "light" || s.theme === "dark") applyTheme(s.theme);
 }
 /** Fetches the stored settings from the server (GET /api/settings) and

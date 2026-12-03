@@ -10,21 +10,25 @@ and your confirmation first. Nothing is ever auto-adjusted.
 
 ## Features
 
-- **Buckets** — one combined graphic: stacked concentric rings (Low outer,
-  High middle, Peak inner) for Today, this week and this month, arranged as
-  a triangle, plus a plain-words read of what each mix is building.
-- **Today** — XSS target, freshness, training status, workout of the day,
-  Xert's suggestions, and the best-matching Wahoo ride for the prescription
-  (it prefers rides you haven't done yet).
+- **Buckets + Today** — one card under the Freshness strip: the buckets
+  triangle (stacked concentric rings — Low outer, High middle, Peak inner —
+  for Today, this week and this month) and today's prescription with a
+  matching Wahoo ride. A **Sick today** button marks the day sick and, with
+  your confirmation, sets today's targets to 0 (rest).
 - **Fitness & form** — two lines for the last 12 weeks: threshold power
   (left watts axis) and weekly XSS (right XSS axis), plus a visual of your
-  fitness signature (TP, HIE, PP, LTP) and your breakthrough count.
-- **Training calendar** — a monthly heatmap (shade = XSS that day), and
-  walking counted alongside cycling.
+  fitness signature (TP, HIE, PP, LTP) and your breakthrough count. The TP
+  line is built from TP values the dashboard records each time it loads
+  (Xert gives the current signature, not a history), so it fills in over
+  time.
+- **Training calendar** — a monthly heatmap (shade = XSS that day).
 - **HRV watch** — overnight HRV, resting heart rate and sleep from
   Intervals.icu, compared with your own baseline. Green means train as
   planned, yellow means ease off, red means rest. On yellow or red it says
   so plainly and proposes an easier swap — it never changes the plan itself.
+- **Intervals** — Fitness (CTL), Fatigue (ATL), Form (TSB), ramp rate,
+  sleep, resting HR and SpO2 from Intervals.icu wellness, plus a daily eFTP
+  line for the last 12 weeks. Only shown when Intervals.icu is connected.
 - **Program, in plain English** — which plan is active, how far through it
   you are, threshold power, this week's XSS, your last breakthrough.
 - **Program optimizer** — previews a Forecast AI program for each race you
@@ -75,7 +79,7 @@ sign-in return.)
 
 ### Connect the rest
 
-- **Intervals.icu** (HRV watch + walking): in Settings, enter your athlete
+- **Intervals.icu** (HRV watch): in Settings, enter your athlete
   ID and API key (from your Intervals.icu account page). Stored in your
   browser. In proxy mode the key is optional — the Worker holds one as a
   secret, and a key entered here overrides it.
