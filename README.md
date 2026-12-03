@@ -68,7 +68,8 @@ data** — everything is read live in your own browser:
     proxy automatically at startup.
 - **Wahoo / SYSTM rides** — connect SYSTM in Settings (sign in with your
   SYSTM email and password, or paste a SYSTM token) and press **Refresh
-  library** to pull your plan-calendar workouts dynamically. The manual
+  library** to pull your plan-calendar workouts dynamically. Or upload the
+  community Excel list in Settings — no SYSTM token needed. The manual
   paste box is still there as a fallback for rides the API does not return.
   The list lives only in your browser (and in KV on a deployment that has
   the settings store).
@@ -93,10 +94,14 @@ sign-in return.)
   secret, and a key entered here overrides it.
 - **Wahoo / SYSTM rides**: in Settings, connect SYSTM (email + password,
   or paste a SYSTM token) and press **Refresh library** to pull the
-  workouts from your plan calendar. The manual paste box is still there as
-  a fallback — one line per ride: name, duration, focus. Don't paste the
-  whole ~352-workout catalogue; the short list is all the dashboard needs
-  to pick an undone ride that fits each day's prescription.
+  workouts from your plan calendar. You can also upload the community
+  Excel list (the Wahoo forum's "SYSTM List of Cycling Workouts",
+  https://wahoox.forum.wahoofitness.com/t/systm-list-of-cycling-workouts/17492)
+  in Settings — it is parsed in your browser, no SYSTM token needed. The
+  manual paste box is still there as a fallback — one line per ride: name,
+  duration, focus. Don't paste the whole ~352-workout catalogue; the short
+  list is all the dashboard needs to pick an undone ride that fits each
+  day's prescription.
 
   The library is pulled through SYSTM's undocumented GraphQL API
   (`https://api.thesufferfest.com/graphql`) via the same-origin Worker

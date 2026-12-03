@@ -7,6 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <style>
 :root{
   --paper:#f7f8f7;
@@ -408,6 +409,15 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:18px 0}
             <button class="btn ghost small" id="refreshWahooBtn">Refresh library</button>
           </div>
           <p class="small" id="wahooConnStatus" style="margin-top:8px"></p>
+          <hr class="sep">
+          <label>Upload SYSTM list (.xlsx)</label>
+          <p class="small">Upload the community Excel list. No SYSTM token needed.</p>
+          <div class="btnrow" style="margin-top:6px">
+            <button class="btn ghost small" id="chooseWahooXlsxBtn" type="button">Choose .xlsx file</button>
+            <span class="small" id="wahooXlsxName"></span>
+          </div>
+          <input type="file" id="wahooXlsx" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display:none">
+          <p class="small" id="wahooXlsxStatus" style="margin-top:8px"></p>
           <hr class="sep">
           <label for="wahooList">Your rides</label>
           <textarea id="wahooList" placeholder="One ride per line: Name | 60 min | threshold&#10;Example:&#10;The Chores | 58 min | threshold&#10;Long Scream | 64 min | endurance&#10;Nine Hammers | 59 min | VO2"></textarea>
@@ -1303,6 +1313,134 @@ function mergeSystmRides(fresh){
   localStorage.setItem(LS.wahoo, JSON.stringify(kept));
   saveServerSettings();
   return kept;
+}
+/* ---------------- Community SYSTM list (.xlsx upload) ----------------
+   The community-maintained Excel list of SYSTM cycling workouts (Wahoo
+   forum, "SYSTM List of Cycling Workouts", updated Feb 2026) can be
+   uploaded directly in Settings — no SYSTM token needed. The file is
+   parsed in this browser with SheetJS (loaded from CDN; see <head>).
+   Only the parsed ride list is saved, like the other Wahoo sources. */
+/** Whether a header cell contains a word (split on non-alphanumerics).
+ * Headers vary ("Workout", "Workout Name", "Name", "Duration", "TSS",
+ * "IF", "NM", "AC", "MAP", "FTP", "Category"), so match whole words.
+ * @param {string} h - The header text (already lowercased).
+ * @param {string} word - The word to look for.
+ * @returns {boolean} True when the word is present. */
+function wordIn(h, word){
+  return String(h || "").toLowerCase().split(/[^a-z0-9]+/).indexOf(word) >= 0;
+}
+/** Parses a number from a cell, or null when it is not a number.
+ * @param {*} v - The cell value.
+ * @returns {number|null} The number, or null. */
+function numOrNull(v){
+  if (v == null || v === "") return null;
+  var n = parseFloat(String(v).replace(/,/g, ""));
+  return isFinite(n) ? n : null;
+}
+/** Parses a workout duration into minutes. Handles a plain number
+ * (minutes), an Excel time serial (fraction of a day, < 1), text like
+ * "60", "60 min", "1h 30m", "1:00:00" (h:mm:ss), "1:30" (h:mm) and
+ * "45:00" (mm:ss). Returns null when it cannot be read.
+ * @param {*} v - The duration cell value.
+ * @returns {number|null} Minutes, or null. */
+function parseDurationToMins(v){
+  if (v == null || v === "") return null;
+  if (typeof v === "number" && isFinite(v)){
+    if (v > 0 && v < 1) return Math.round(v * 1440); /* Excel time serial */
+    return Math.round(v);
+  }
+  var s = String(v).trim();
+  if (!s) return null;
+  var m = s.match(/^(\d+):(\d{1,2})(?::(\d{1,2}))?$/);
+  if (m){
+    if (m[3] !== undefined) return Math.round(+m[1] * 60 + +m[2] + +m[3] / 60);
+    var a = +m[1], b = +m[2];
+    if (a <= 3) return Math.round(a * 60 + b); /* h:mm — 0:45, 1:30 */
+    return Math.round(a + b / 60); /* mm:ss — 45:00 */
+  }
+  var hm = s.match(/(\d+(?:\.\d+)?)\s*h(?:ours?|rs?)?/i);
+  var mm = s.match(/(\d+(?:\.\d+)?)\s*m(?:in(?:ute)?s?)?\b/i);
+  if (hm || mm){
+    var mins = 0;
+    if (hm) mins += +hm[1] * 60;
+    if (mm) mins += +mm[1];
+    return Math.round(mins);
+  }
+  var n = parseFloat(s);
+  return isFinite(n) ? Math.round(n) : null;
+}
+/** Parses the community Excel sheet (array-of-arrays rows) into the
+ * dashboard's Wahoo ride list. Finds the header row (the first row with
+ * a name-like header), maps columns by header word, and builds one ride
+ * per data row: {name, mins, focus, tss?, if?, src "community"}. Focus
+ * comes from the 4DP ratings (NM/AC/MAP/FTP) via systmFocus when those
+ * columns exist, else from the category/type column. Rows with no name
+ * are skipped; names are deduped (first wins).
+ * @param {Array<Array>} rows - The sheet rows (header:1).
+ * @returns {{rides: Array, error: string|null}} The rides, or an error. */
+function parseCommunityXlsx(rows){
+  rows = Array.isArray(rows) ? rows : [];
+  var headerIdx = -1, headers = [];
+  for (var i = 0; i < rows.length; i++){
+    var lower = (rows[i] || []).map(function(c){ return String(c == null ? "" : c).trim().toLowerCase(); });
+    if (lower.some(function(h){ return wordIn(h, "workout") || wordIn(h, "name") || wordIn(h, "title") || wordIn(h, "ride"); })){
+      headerIdx = i; headers = lower; break;
+    }
+  }
+  if (headerIdx < 0) return {rides: [], error: "No workout list found in that file."};
+  function colIdx(pred){ for (var j = 0; j < headers.length; j++){ if (pred(headers[j])) return j; } return -1; }
+  var nameCol = colIdx(function(h){ return wordIn(h, "workout") || wordIn(h, "name") || wordIn(h, "title") || wordIn(h, "ride"); });
+  var durCol = colIdx(function(h){ return wordIn(h, "duration") || h === "time" || wordIn(h, "length"); });
+  var tssCol = colIdx(function(h){ return wordIn(h, "tss"); });
+  var ifCol = colIdx(function(h){ return wordIn(h, "if") || h.indexOf("intensity factor") >= 0; });
+  var nmCol = colIdx(function(h){ return wordIn(h, "nm"); });
+  var acCol = colIdx(function(h){ return wordIn(h, "ac"); });
+  var mapCol = colIdx(function(h){ return wordIn(h, "map"); });
+  var ftpCol = colIdx(function(h){ return wordIn(h, "ftp"); });
+  var catCol = colIdx(function(h){ return wordIn(h, "category") || h === "type" || wordIn(h, "focus") || wordIn(h, "series"); });
+  var rides = [], seen = {};
+  for (var k = headerIdx + 1; k < rows.length; k++){
+    var row = rows[k] || [];
+    var name = String(row[nameCol] == null ? "" : row[nameCol]).trim();
+    if (!name || seen[name]) continue;
+    seen[name] = true;
+    var focus = "";
+    if (nmCol >= 0 || acCol >= 0 || mapCol >= 0 || ftpCol >= 0){
+      focus = systmFocus({nm: numOrNull(row[nmCol]), ac: numOrNull(row[acCol]), map: numOrNull(row[mapCol]), ftp: numOrNull(row[ftpCol])});
+    } else if (catCol >= 0){
+      focus = String(row[catCol] == null ? "" : row[catCol]).trim().toLowerCase();
+    }
+    var ride = {name: name, mins: durCol >= 0 ? parseDurationToMins(row[durCol]) : null, focus: focus, src: "community"};
+    var tss = tssCol >= 0 ? numOrNull(row[tssCol]) : null;
+    var iff = ifCol >= 0 ? numOrNull(row[ifCol]) : null;
+    if (tss != null) ride.tss = tss;
+    if (iff != null) ride.if = iff;
+    rides.push(ride);
+  }
+  if (!rides.length) return {rides: [], error: "No workouts found in that file."};
+  return {rides: rides, error: null};
+}
+/** Merges freshly uploaded community-list rides into the saved Wahoo
+ * list: the old community rides (src "community") are replaced, and
+ * rides pasted by hand or pulled from SYSTM are kept. The merged list
+ * is saved to localStorage and to the server settings copy.
+ * @param {Array} fresh - The freshly parsed community rides. */
+function mergeCommunityRides(fresh){
+  var kept = getWahooList().filter(function(r){ return r.src !== "community"; });
+  var names = {};
+  kept.forEach(function(r){ names[r.name] = true; });
+  fresh.forEach(function(r){
+    if (!names[r.name]){ kept.push(r); names[r.name] = true; }
+  });
+  localStorage.setItem(LS.wahoo, JSON.stringify(kept));
+  saveServerSettings();
+  return kept;
+}
+/** Updates the community-upload status line in Settings.
+ * @param {string} [msg] - The message to show ("" clears it). */
+function setWahooXlsxStatus(msg){
+  var el = $("wahooXlsxStatus");
+  if (el) el.textContent = msg || "";
 }
 /** Updates the Wahoo connection status line in Settings.
  * @param {string} [msg] - The message to show ("" clears it). */
@@ -2832,6 +2970,56 @@ $("refreshWahooBtn").onclick = async function(){
   toast(fresh.length ? fresh.length + " SYSTM rides pulled in." : "No plan workouts found in that date range.");
   renderToday();
 };
+/* ---------------- Community SYSTM list (.xlsx upload) ---------------- */
+$("chooseWahooXlsxBtn").onclick = function(){ $("wahooXlsx").click(); };
+$("wahooXlsx").addEventListener("change", function(){
+  var file = this.files && this.files[0];
+  if (!file) return;
+  $("wahooXlsxName").textContent = file.name;
+  if (!/\.xlsx$/i.test(file.name)){
+    setWahooXlsxStatus("That is not an .xlsx file.");
+    this.value = "";
+    return;
+  }
+  if (typeof XLSX === "undefined"){
+    setWahooXlsxStatus("Could not load the spreadsheet reader. Check your connection and try again.");
+    this.value = "";
+    return;
+  }
+  setWahooXlsxStatus("Reading " + file.name + "…");
+  var input = this;
+  var reader = new FileReader();
+  reader.onload = function(){
+    var rows;
+    try {
+      var wb = XLSX.read(new Uint8Array(reader.result), {type: "array"});
+      var sheet = wb.Sheets[wb.SheetNames[0]];
+      rows = XLSX.utils.sheet_to_json(sheet, {header: 1, defval: ""});
+    } catch(e){
+      setWahooXlsxStatus("Could not read that file.");
+      input.value = "";
+      return;
+    }
+    var parsed = parseCommunityXlsx(rows);
+    if (parsed.error){
+      setWahooXlsxStatus(parsed.error);
+      input.value = "";
+      return;
+    }
+    var merged = mergeCommunityRides(parsed.rides);
+    $("wahooList").value = merged.map(function(x){ return x.name + " | " + (x.mins ? x.mins + " min" : "") + (x.focus ? " | " + x.focus : ""); }).join("\n");
+    $("wahooCount").textContent = merged.length + " rides saved";
+    setWahooXlsxStatus("Community list loaded: " + parsed.rides.length + " rides. Source: community Excel, Feb 2026.");
+    toast(parsed.rides.length + " community rides loaded.");
+    input.value = "";
+    renderToday();
+  };
+  reader.onerror = function(){
+    setWahooXlsxStatus("Could not read that file.");
+    input.value = "";
+  };
+  reader.readAsArrayBuffer(file);
+});
 /* ---------------- Races settings ---------------- */
 var editingRaceKey = null;
 /** Renders the rider's saved races into the Settings list, each with Edit and Delete. An empty list gets a prompt to add the first race.
