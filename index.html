@@ -643,6 +643,36 @@ function showAuthError(msg){
   n.innerHTML = esc(msg);
   show(n);
 }
+/** Posts a token request to Xert. Tries the same-origin proxy first
+ * (`/api/xert/token`, a Cloudflare Pages Function) because Xert's token
+ * endpoint does not send CORS headers, so a direct browser fetch to it is
+ * blocked and throws "Failed to fetch" — even when Xert authorised the app.
+ * Falls back to a direct fetch only when the proxy is absent (404) or
+ * unreachable, e.g. local use without the Worker deployed. A non-404
+ * answer from the proxy is Xert's answer and is returned as-is, not retried.
+ * @param {URLSearchParams} body - The token request form body.
+ * @returns {Promise<Response>} The token endpoint response.
+ */
+async function postToken(body){
+  var proxy = "/api/xert/token";
+  var direct = XERT_BASE + "/oauth/token";
+  var opts = {
+    method: "POST",
+    headers: {"Content-Type": "application/x-www-form-urlencoded"},
+    body: body.toString()
+  };
+  try {
+    var r = await fetch(proxy, opts);
+    if (r.status !== 404) return r;
+  } catch (e) {
+    // Proxy unreachable — fall through to the direct fetch.
+  }
+  try {
+    return await fetch(direct, opts);
+  } catch (e) {
+    throw new Error("Could not reach Xert to complete sign-in. Please check your connection and try again.");
+  }
+}
 /** Exchanges a one-time authorization code for tokens (grant_type=authorization_code) and stores them. Throws a plain-words error on failure.
  * @param {string} code - The authorization code from Xert.
  * @returns {Promise<void>}
@@ -657,11 +687,7 @@ async function exchangeCode(code){
     client_id: CLIENT_ID,
     code_verifier: verifier
   });
-  var r = await fetch(XERT_BASE + "/oauth/token", {
-    method: "POST",
-    headers: {"Content-Type": "application/x-www-form-urlencoded"},
-    body: body.toString()
-  });
+  var r = await postToken(body);
   if (!r.ok){
     var j = await r.json().catch(function(){ return {}; });
     throw new Error(plainTokenError(r.status, j));
@@ -682,11 +708,7 @@ async function refreshAccess(){
     refresh_token: t.refresh,
     client_id: CLIENT_ID
   });
-  var r = await fetch(XERT_BASE + "/oauth/token", {
-    method: "POST",
-    headers: {"Content-Type": "application/x-www-form-urlencoded"},
-    body: body.toString()
-  });
+  var r = await postToken(body);
   if (!r.ok){
     var j = await r.json().catch(function(){ return {}; });
     throw new Error(plainTokenError(r.status, j));
