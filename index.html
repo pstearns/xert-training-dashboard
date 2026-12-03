@@ -1079,6 +1079,11 @@ async function loadAll(){
   var monthEnd = new Date(today.getFullYear(), today.getMonth()+1, 0);
   var from31 = isoDay(addDays(today, -30)), toDay = isoDay(today);
   var from90 = isoDay(addDays(today, -89));
+  /* The older 90-day window is split in two so each fetch stays within
+     Xert's 31-day limit for include_details (a single 59-day fetch is
+     rejected with "Date range too long for include_details"). The chunks
+     are adjacent, not overlapping, so no activity is counted twice. */
+  var from60 = isoDay(addDays(today, -60)), from59 = isoDay(addDays(today, -59));
 
   var results = await Promise.all([
     safe(xertGet("/oauth/v2/user"), "Profile"),
@@ -1090,13 +1095,14 @@ async function loadAll(){
     safe(xertGet("/oauth/v2/training/suggestions"), "Suggestions"),
     safe(xertGet("/oauth/v2/fitness/breakthroughs"), "Breakthroughs"),
     safe(xertGet("/oauth/v2/activity?from=" + from31 + "&to=" + toDay + "&limit=500&include_details=1"), "Activities (30 days)"),
-    safe(xertGet("/oauth/v2/activity?from=" + from90 + "&to=" + from31 + "&limit=500&include_details=1"), "Activities (90 days)")
+    safe(xertGet("/oauth/v2/activity?from=" + from90 + "&to=" + from60 + "&limit=500&include_details=1"), "Activities (90 days, part 1)"),
+    safe(xertGet("/oauth/v2/activity?from=" + from59 + "&to=" + from31 + "&limit=500&include_details=1"), "Activities (90 days, part 2)")
   ]);
   DATA.user = results[0]; DATA.info = results[1]; DATA.targets = results[2];
   DATA.calendar = results[3]; DATA.status = results[4]; DATA.history = results[5];
   DATA.suggestions = results[6]; DATA.breakthroughs = results[7];
   var acts = [];
-  [results[8], results[9]].forEach(function(page){
+  [results[8], results[9], results[10]].forEach(function(page){
     if (page && page.activities) acts = acts.concat(page.activities);
   });
   DATA.activities = acts;
