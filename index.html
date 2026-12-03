@@ -144,15 +144,22 @@ p{margin:0 0 10px}
 .kv{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--line);font-size:14.5px}
 .kv:last-child{border-bottom:0}
 .kv b{font-weight:600;padding-right:6px}
-/* Buckets triangle: one combined graphic for Today (top, centred), This
-   week (bottom-left) and This month (bottom-right). Each period shows its
-   own stacked rings, a label and a total. One shared legend below. */
+/* Buckets triangle: one combined graphic for the view day (top, centred),
+   its week (bottom-left) and the 30 days leading up to it (bottom-right).
+   Each period shows its own stacked rings, a label, its date range and a
+   total. One shared legend below. */
 .buckets-tri{display:grid;grid-template-columns:1fr 1fr;gap:16px 24px;justify-items:center}
 .buckets-tri .bp-today{grid-column:1 / -1}
 .bp{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
 .bp svg{display:block}
 .bp-label{font-weight:600;font-size:14px}
+.bp-range{font-size:12px;color:var(--muted)}
 .bp-total{font-size:13px;color:var(--muted)}
+.bp-note{font-size:12.5px;color:var(--ink-soft);max-width:170px}
+/* Date picker: one quiet row under the Freshness stats. */
+.daterow{display:flex;gap:8px;align-items:center;margin-top:12px}
+.daterow label{margin:0;white-space:nowrap}
+.daterow input{width:auto}
 .buckets-legend{justify-content:center}
 .buckets-legend .sw{border-radius:50%}
 .bar{height:8px;background:var(--track);border-radius:99px;overflow:hidden}
@@ -276,11 +283,16 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:18px 0}
         <div class="stat"><div class="num" id="todayFresh">—</div><div class="lbl">Freshness</div></div>
         <div class="stat"><div class="num" id="todayStars">—</div><div class="lbl">Training status</div></div>
       </div>
+      <div class="daterow">
+        <label for="viewDate">View a day</label>
+        <input type="date" id="viewDate">
+        <button class="btn ghost small" id="viewTodayBtn">Today</button>
+      </div>
     </section>
 
     <!-- Today + Buckets, one card: the triangle on top, today's workout below -->
     <section class="card" id="todayCard" style="margin-top:16px">
-      <h2>Today</h2>
+      <h2 id="todayTitle">Today</h2>
       <p class="lede" id="todayDate"></p>
       <div id="bucketsTri" class="buckets-tri"></div>
       <div class="legend buckets-legend" style="margin-top:12px">
@@ -290,24 +302,25 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:18px 0}
       </div>
       <div style="margin-top:12px">
         <p class="small" id="weekReadLine" style="margin:0 0 6px"></p>
-        <p class="small" id="monthReadLine" style="margin:0"></p>
+        <p class="small" id="daysReadLine" style="margin:0"></p>
       </div>
       <hr class="sep">
       <div id="wotdBox"></div>
       <hr class="sep">
-      <h3>Today&rsquo;s Wahoo ride</h3>
+      <h3 id="wahooTitle">Today&rsquo;s Wahoo ride</h3>
       <div id="wahooMatch"></div>
       <div id="wahooAlts" class="small" style="margin-top:6px"></div>
       <hr class="sep">
       <h3>Xert&rsquo;s suggestions</h3>
       <div id="suggestionsBox" class="small">Loading&hellip;</div>
       <hr class="sep">
-      <div class="btnrow">
+      <div class="btnrow" id="actionRow">
         <button class="btn ghost small" id="overrideTargetsBtn">Change targets</button>
         <button class="btn ghost small" id="replaceWorkoutBtn">Replace workout</button>
         <button class="btn ghost small" id="sendWorkoutBtn">Send workout</button>
         <button class="btn ghost small" id="sickBtn">Sick today</button>
       </div>
+      <p class="small hidden" id="pastNote" style="margin-top:10px">Actions are for today only.</p>
       <div id="sickNote" style="margin-top:10px"></div>
     </section>
 
@@ -402,12 +415,10 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:18px 0}
           <div class="btnrow" style="margin-top:10px">
             <button class="btn ghost small" id="connectWahooBtn">Connect</button>
           </div>
-          <label for="wahooToken">Or paste a token</label>
-          <input type="text" id="wahooToken" placeholder="Paste a SYSTM token" autocomplete="off">
           <div class="btnrow" style="margin-top:10px">
-            <button class="btn ghost small" id="saveWahooTokenBtn">Save token</button>
             <button class="btn ghost small" id="refreshWahooBtn">Refresh library</button>
           </div>
+          <p class="small">Pulls workouts from your SYSTM training plan.</p>
           <p class="small" id="wahooConnStatus" style="margin-top:8px"></p>
           <hr class="sep">
           <label>Upload SYSTM list (.xlsx)</label>
@@ -512,13 +523,18 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:18px 0}
 
    What it shows
    -------------
-   Weekly and monthly Low / High / Peak buckets (prescribed vs done), today's
-   prescription with the best-matching Wahoo ride, the fitness signature and
+   Weekly and rolling 30-day Low / High / Peak buckets (prescribed vs done),
+   today's prescription with the best-matching Wahoo ride, the fitness signature and
    a fitness/form chart, a training calendar heatmap, the program in plain
    English, a program optimizer across your races, an HRV watch from
    Intervals.icu, and a sick-day button that marks the day sick — with your
    confirmation it writes a SICK day into Intervals.icu (and rests today
    in Xert), so sick days live in your platforms, not in the dashboard.
+   A date picker above the buckets lets you view any of the last 90 days:
+   the day, its week and the 30 days leading up to it. The month bucket is
+   a rolling 30 days, not a calendar month — a calendar month resets on
+   the 1st, so the first week of every month looks empty; a rolling 30
+   days always shows a full window.
 
    How it connects
    ----------------
@@ -696,6 +712,56 @@ function addDays(d, n){ var c = new Date(d); c.setDate(c.getDate()+n); return c;
  */
 function mondayOf(d){
   var c = new Date(d); var dow = (c.getDay()+6) % 7; c.setDate(c.getDate()-dow); c.setHours(0,0,0,0); return c;
+}
+/* ---------------- View date ("go back in time") ----------------
+   The day the dashboard is showing. Defaults to today; the date picker
+   moves it back up to 90 days. UI state only: never stored in localStorage
+   or KV, so a reload returns to today. */
+/** The view date as a local YYYY-MM-DD string.
+ * @type {string} */
+var VIEW = {date: isoDay(new Date())};
+/** The view date as a Date.
+ * @returns {Date} The view date at local midnight. */
+function viewDate(){ return parseDay(VIEW.date); }
+/** True when the view date is today.
+ * @returns {boolean} Whether the dashboard is showing today. */
+function isViewToday(){ return VIEW.date === isoDay(new Date()); }
+/** Formats a Date short, e.g. "Sat, Nov 28".
+ * @param {Date} d - The date.
+ * @returns {string} The short date. */
+function fmtShort(d){
+  return d.toLocaleDateString("en-US", {weekday:"short", month:"short", day:"numeric"});
+}
+/** Formats a date range short, e.g. "Nov 30 – Dec 6", or "Dec 1 – 31" when both ends are in the same month.
+ * @param {Date} from - Range start.
+ * @param {Date} to - Range end.
+ * @returns {string} The range. */
+function fmtRange(from, to){
+  var md = function(d){ return d.toLocaleDateString("en-US", {month:"short", day:"numeric"}); };
+  if (from.getFullYear() === to.getFullYear() && from.getMonth() === to.getMonth())
+    return from.toLocaleDateString("en-US", {month:"short"}) + " " + from.getDate() + " – " + to.getDate();
+  return md(from) + " – " + md(to);
+}
+/** One short line for a bucket period with no planned and no actual XSS:
+ * why it is empty, in plain words. Sick when every day so far in the
+ * period is marked sick; otherwise that no rides were logged. Never
+ * invents a reason.
+ * @param {Date} from - Period start.
+ * @param {Date} to - Period end.
+ * @param {string} kind - "day", "week" or "30d".
+ * @returns {string} The line. */
+function emptyPeriodNote(from, to, kind){
+  var todayStr = isoDay(new Date());
+  var past = isoDay(to) < todayStr; /* the whole period is over */
+  var sick = true, seen = false;
+  for (var d = new Date(from); d <= to && isoDay(d) <= todayStr; d = addDays(d, 1)){
+    seen = true;
+    if (getSickDays().indexOf(isoDay(d)) < 0){ sick = false; break; }
+  }
+  var name = kind === "day" ? (past ? "that day" : "today")
+    : kind === "week" ? "this week" : "in the last 30 days";
+  if (seen && sick) return kind === "day" && past ? "Sick that day." : "Sick — no rides " + name + ".";
+  return past ? "No rides " + name + "." : "No rides yet " + name + ".";
 }
 /** Returns a cryptographically random string of the given length from the PKCE-safe alphabet (A-Z a-z 0-9 - . _ ~). Used for the code verifier and state.
  * @param {number} len - The length to generate.
@@ -1517,7 +1583,8 @@ function matchWahoo(target, wotd){
 
 /* ---------------- Data loading ---------------- */
 var DATA = {user:null, info:null, targets:null, calendar:null, activities:[], history:null,
-  status:null, suggestions:null, breakthroughs:[], program:null, icuWellness:null};
+  status:null, suggestions:null, breakthroughs:[], program:null, icuWellness:null,
+  targetDays:{}}; /* Daily Summary history, by YYYY-MM-DD: {daily, completed} Low/High/Peak per day, last 90 days. */
 
 /** Loads everything the dashboard needs from Xert (profile, training info, daily summary, calendar, status, fitness history, suggestions, breakthroughs, activities for the last 90 days, program progress) and, when configured, Intervals.icu wellness and activities. A 404 on an optional endpoint is treated as "not available", not an error; other failures are collected and shown.
  * @returns {Promise<void>}
@@ -1532,9 +1599,6 @@ async function loadAll(){
     });
   }
   var today = new Date();
-  var weekStart = mondayOf(today), weekEnd = addDays(weekStart, 6);
-  var monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
-  var monthEnd = new Date(today.getFullYear(), today.getMonth()+1, 0);
   var from31 = isoDay(addDays(today, -30)), toDay = isoDay(today);
   var from90 = isoDay(addDays(today, -89));
   /* The older 90-day window is split in two so each fetch stays within
@@ -1542,6 +1606,12 @@ async function loadAll(){
      rejected with "Date range too long for include_details"). The chunks
      are adjacent, not overlapping, so no activity is counted twice. */
   var from60 = isoDay(addDays(today, -60)), from59 = isoDay(addDays(today, -59));
+  /* The Daily Summary (targets) takes a from/to range of at most 31 days
+     and returns each day's target and completed XSS — the record for past
+     days, used by the date picker. Three non-overlapping 30-day chunks
+     cover the same 90 days as the activities. */
+  var from89 = isoDay(addDays(today, -89)), to60 = isoDay(addDays(today, -60));
+  var to30 = isoDay(addDays(today, -30)), from29 = isoDay(addDays(today, -29));
 
   var results = await Promise.all([
     safe(xertGet("/oauth/v2/user"), "Profile"),
@@ -1554,11 +1624,26 @@ async function loadAll(){
     safe(xertGet("/oauth/v2/fitness/breakthroughs"), "Breakthroughs"),
     safe(xertGet("/oauth/v2/activity?from=" + from31 + "&to=" + toDay + "&limit=500&include_details=1"), "Activities (30 days)"),
     safe(xertGet("/oauth/v2/activity?from=" + from90 + "&to=" + from60 + "&limit=500&include_details=1"), "Activities (90 days, part 1)"),
-    safe(xertGet("/oauth/v2/activity?from=" + from59 + "&to=" + from31 + "&limit=500&include_details=1"), "Activities (90 days, part 2)")
+    safe(xertGet("/oauth/v2/activity?from=" + from59 + "&to=" + from31 + "&limit=500&include_details=1"), "Activities (90 days, part 2)"),
+    safe(xertGet("/oauth/v2/training/targets?from=" + from89 + "&to=" + to60), "Daily targets (90 days, part 1)"),
+    safe(xertGet("/oauth/v2/training/targets?from=" + from59 + "&to=" + to30), "Daily targets (90 days, part 2)"),
+    safe(xertGet("/oauth/v2/training/targets?from=" + from29 + "&to=" + toDay), "Daily targets (30 days)")
   ]);
   DATA.user = results[0]; DATA.info = results[1]; DATA.targets = results[2];
   DATA.calendar = results[3]; DATA.status = results[4]; DATA.history = results[5];
   DATA.suggestions = results[6]; DATA.breakthroughs = results[7];
+  /* Index the Daily Summary history by date, so a past day's target and
+     completed split are a lookup. The no-param call (results[2]) is merged
+     too, in case it carries the days array. */
+  DATA.targetDays = {};
+  [results[2], results[11], results[12], results[13]].forEach(function(r){
+    if (!r) return;
+    var days = r.days || [];
+    days.forEach(function(d){
+      if (d && d.date) DATA.targetDays[d.date] = normTargetDay(d);
+    });
+    if (r.daily && !r.days) DATA.targetDays[toDay] = normTargetDay(r);
+  });
   var acts = [];
   [results[8], results[9], results[10]].forEach(function(page){
     if (page && page.activities) acts = acts.concat(page.activities);
@@ -1638,6 +1723,56 @@ function plannedXss(cal, from, to){
     }
   });
   return out;
+}
+/** Normalises one Daily Summary day ({daily, completed} as {xss, xlss, xhss, xpss}) into the dashboard's Low/High/Peak shape.
+ * @param {Object} d - One day from the Daily Summary.
+ * @returns {{daily: Object, completed: Object}} The day's target and completed XSS. */
+function normTargetDay(d){
+  function norm(x){
+    if (!x) return {low:0, high:0, peak:0, total:0};
+    return {low: x.xlss || 0, high: x.xhss || 0, peak: x.xpss || 0, total: x.xss || ((x.xlss||0)+(x.xhss||0)+(x.xpss||0))};
+  }
+  return {daily: norm(d.daily), completed: norm(d.completed)};
+}
+/** The Daily Summary history for one day (target + completed, Low/High/Peak), or null when the day isn't in the loaded history.
+ * @param {string} iso - The day (YYYY-MM-DD).
+ * @returns {Object|null} The day's target and completed XSS. */
+function targetDay(iso){
+  return (DATA.targetDays && DATA.targetDays[iso]) || null;
+}
+/** Planned XSS for a date range, one day at a time so no day is counted twice: a day up to today comes from the Daily Summary history (the record of what the target was); a day after today comes from the Xert calendar (the plan ahead). A past day missing from the history falls back to the calendar.
+ * @param {Date} from - Range start (inclusive).
+ * @param {Date} to - Range end (inclusive).
+ * @returns {{low: number, high: number, peak: number, total: number, count: number}} The planned totals. */
+function plannedForRange(from, to){
+  var out = {low:0, high:0, peak:0, total:0, count:0};
+  var todayStr = isoDay(new Date());
+  for (var d = new Date(from); d <= to; d = addDays(d, 1)){
+    var key = isoDay(d);
+    var td = targetDay(key);
+    if (key <= todayStr && td && td.daily){
+      out.low += td.daily.low || 0; out.high += td.daily.high || 0; out.peak += td.daily.peak || 0;
+      out.total += td.daily.total || 0; out.count++;
+    } else {
+      var p = plannedXss(DATA.calendar, d, d);
+      out.low += p.low; out.high += p.high; out.peak += p.peak; out.total += p.total; out.count += p.count;
+    }
+  }
+  return out;
+}
+/** Returns the Xert calendar item for a date, or null.
+ * @param {string} iso - The day (YYYY-MM-DD).
+ * @returns {Object|null} The calendar item. */
+function calendarItemFor(iso){
+  var cal = DATA.calendar;
+  if (!cal) return null;
+  var items = cal.calendar || cal.items || cal.days || [];
+  if (!Array.isArray(items)) return null;
+  for (var i = 0; i < items.length; i++){
+    var d = (items[i].date || items[i].day || items[i].start_date || "").slice(0,10);
+    if (d === iso) return items[i];
+  }
+  return null;
 }
 /** True when an activity is a ride (cycling / virtual ride), by its type string.
  * @param {Object} a - The activity.
@@ -1788,36 +1923,94 @@ function sparkline(vals, w, h, band){
 }
 
 /* ---------------- Renderers ---------------- */
-/** Renders the Today card: XSS target rings, freshness, training status, workout of the day, the best-matching Wahoo ride (with alternatives and mark-as-done), and Xert's suggestions.
+/** Renders the Today card for the view date: XSS target rings, freshness, training status, workout of the day, the best-matching Wahoo ride (with alternatives and mark-as-done), and Xert's suggestions. A past view date shows that day's plan and rides instead; freshness and training status are today-only in Xert, so they read "—" for a past day, and the action buttons are hidden (actions are for today only).
  */
 function renderToday(){
-  var today = new Date();
-  $("todayDate").textContent = fmtDate(today);
+  var vd = viewDate(), isToday = isViewToday();
+  $("todayTitle").textContent = isToday ? "Today" : fmtDate(vd);
+  $("todayDate").textContent = fmtDate(vd);
+  $("wahooTitle").textContent = isToday ? "Today’s Wahoo ride" : "That day’s Wahoo ride";
   var info = DATA.info, t = DATA.targets;
-  var tx = (t && t.daily) || (t && t.target_xss) || (info && info.target_xss) || null;
-  var done = (t && t.completed) || null;
-  var wotd = (info && info.wotd) || (t && t.wotd) || null;
+  /* The view day's target and completed split: today comes from the Daily
+     Summary; a past day from the loaded history (falling back to the
+     calendar plan and the activities for that day). */
+  var tx, done, wotd;
+  if (isToday){
+    tx = (t && t.daily) || (t && t.target_xss) || (info && info.target_xss) || null;
+    done = (t && t.completed) || null;
+    wotd = (info && info.wotd) || (t && t.wotd) || null;
+  } else {
+    var td = targetDay(VIEW.date);
+    tx = td ? td.daily : null;
+    if (!tx || !tx.total){
+      var p = plannedXss(DATA.calendar, vd, vd);
+      tx = p.total ? p : null;
+    }
+    done = td ? td.completed : sumXss(DATA.activities || [], vd, vd);
+    wotd = null;
+  }
   var total = tx ? (tx.total || (tx.low||0)+(tx.high||0)+(tx.peak||0)) : null;
-  $("todayXss").textContent = total != null ? fmtXss(total) + " XSS" : "—";
+  $("todayXss").textContent = total ? fmtXss(total) + " XSS" : "—";
   var u = DATA.user || {};
-  $("todayFresh").textContent = u.freshness || (info && info.freshness) || "—";
-  var stars = u.training_status || (info && info.training_status);
+  $("todayFresh").textContent = isToday ? (u.freshness || (info && info.freshness) || "—") : "—";
+  var stars = isToday ? (u.training_status || (info && info.training_status)) : null;
   $("todayStars").textContent = (stars != null) ? ("★".repeat(Math.round(stars)) + "☆".repeat(Math.max(0, 5 - Math.round(stars)))) : "—";
-  /* Sick day: label the button and show the indicator. */
+  /* Actions are for today only: a past view hides the whole row (including
+     the sick button) and says so in one line. */
+  var ar = $("actionRow"), pn = $("pastNote");
+  if (ar) ar.classList.toggle("hidden", !isToday);
+  if (pn) pn.classList.toggle("hidden", isToday);
+  /* Sick day: today labels the button and shows the indicator; a past day
+     shows the badge only when that day is marked sick. */
   var sb = $("sickBtn");
   if (sb) sb.textContent = isSickToday() ? "Feeling better" : "Sick today";
   var sn = $("sickNote");
-  if (sn) sn.innerHTML = isSickToday() ? '<p class="small"><span class="badge bad">Sick today</span></p>' : "";
+  if (sn){
+    if (isToday) sn.innerHTML = isSickToday() ? '<p class="small"><span class="badge bad">Sick today</span></p>' : "";
+    else sn.innerHTML = getSickDays().indexOf(VIEW.date) >= 0 ? '<p class="small"><span class="badge bad">Sick that day</span></p>' : "";
+  }
   /* The Today rings live in the combined Buckets graphic (renderBuckets),
      so this card keeps only the workout, Wahoo match and suggestions. */
   var w = $("wotdBox");
-  if (wotd){
-    w.innerHTML = '<div class="kv"><span>Workout of the day</span><b>' + esc(wotd.name || wotd.workout_name || "—") + '</b></div>'
-      + '<div class="kv"><span>Type</span><b>' + esc(wotd.type || "—") + '</b></div>'
-      + (wotd.duration ? '<div class="kv"><span>Duration</span><b class="mono">' + Math.round(wotd.duration/60) + ' min</b></div>' : "")
-      + (wotd.focus ? '<div class="kv"><span>Focus</span><b>' + esc(wotd.focus) + '</b></div>' : "");
+  if (isToday){
+    if (wotd){
+      w.innerHTML = '<div class="kv"><span>Workout of the day</span><b>' + esc(wotd.name || wotd.workout_name || "—") + '</b></div>'
+        + '<div class="kv"><span>Type</span><b>' + esc(wotd.type || "—") + '</b></div>'
+        + (wotd.duration ? '<div class="kv"><span>Duration</span><b class="mono">' + Math.round(wotd.duration/60) + ' min</b></div>' : "")
+        + (wotd.focus ? '<div class="kv"><span>Focus</span><b>' + esc(wotd.focus) + '</b></div>' : "");
+    } else {
+      w.innerHTML = '<p class="small">No workout today — rest day, or a Magic Buckets day.</p>';
+    }
   } else {
-    w.innerHTML = '<p class="small">No workout today — rest day, or a Magic Buckets day.</p>';
+    /* A past day: the planned workout from the Xert calendar (if it has
+       one) and the rides actually done that day, from the activities. */
+    var calItem = calendarItemFor(VIEW.date);
+    var plannedName = calItem ? (calItem.workout && calItem.workout.name) || calItem.workout_name || calItem.name || calItem.title : null;
+    var plannedType = calItem ? (calItem.workout && calItem.workout.type) || calItem.type : null;
+    var plannedDur = calItem ? (calItem.workout && calItem.workout.duration) || calItem.duration : null;
+    var rides = (DATA.activities || []).filter(function(a){
+      return (a.start_date || "").slice(0,10) === VIEW.date && isRide(a);
+    });
+    var html = "";
+    if (plannedName){
+      html += '<div class="kv"><span>Planned workout</span><b>' + esc(plannedName) + '</b></div>'
+        + (plannedType ? '<div class="kv"><span>Type</span><b>' + esc(plannedType) + '</b></div>' : "")
+        + (plannedDur ? '<div class="kv"><span>Duration</span><b class="mono">' + Math.round(plannedDur/60) + ' min</b></div>' : "");
+    }
+    if (rides.length){
+      html += '<div class="small" style="margin-top:8px">' + rides.map(function(a){
+        var s = a.summary || {}, x = s.xss || {};
+        var tot = x.total || ((x.low||0)+(x.high||0)+(x.peak||0));
+        return "· " + esc(a.name || a.activity_name || "Ride") + " — " + fmtXss(tot) + " XSS" + (s.duration ? " — " + Math.round(s.duration/60) + " min" : "");
+      }).join("<br>") + '</div>';
+    }
+    var notes = [];
+    if (!plannedName) notes.push("No plan saved for this day.");
+    if (!rides.length) notes.push("No rides recorded this day.");
+    if (notes.length) html += '<p class="small">' + notes.join(" ") + '</p>';
+    w.innerHTML = html;
+    /* The Wahoo match below uses the planned workout's duration. */
+    wotd = plannedDur ? {duration: plannedDur} : null;
   }
   /* Wahoo match */
   var m = matchWahoo(tx, wotd);
@@ -1829,20 +2022,26 @@ function renderToday(){
     var b = m.best;
     wm.innerHTML = '<div class="kv"><span><b>' + esc(b.ride.name) + '</b>' + (b.done ? ' <span class="badge">done before</span>' : ' <span class="badge good">not done yet</span>') + '</span>'
       + '<b class="mono">' + (b.ride.mins ? b.ride.mins + " min" : "—") + (b.ride.focus ? " · " + esc(b.ride.focus) : "") + '</b></div>'
-      + '<p class="small" style="margin-top:6px">Best fit for today (' + esc(m.want) + ' focus).</p>'
-      + '<div class="btnrow"><button class="btn ghost small" id="markWahooDone">' + (b.done ? "Mark as not done" : "Mark as done") + '</button>'
-      + '<button class="btn ghost small" id="sendWahooBtn">Send to Wahoo / Garmin / Zwift</button></div>';
+      + '<p class="small" style="margin-top:6px">Best fit for ' + (isToday ? "today" : "that day") + ' (' + esc(m.want) + ' focus).</p>'
+      + (isToday ? '<div class="btnrow"><button class="btn ghost small" id="markWahooDone">' + (b.done ? "Mark as not done" : "Mark as done") + '</button>'
+      + '<button class="btn ghost small" id="sendWahooBtn">Send to Wahoo / Garmin / Zwift</button></div>' : "");
     $("wahooAlts").innerHTML = m.list.slice(1, 3).map(function(x){
       return esc(x.ride.name) + (x.ride.mins ? " · " + x.ride.mins + " min" : "") + (x.ride.focus ? " · " + esc(x.ride.focus) : "") + (x.done ? " (done)" : "");
     }).join("<br>") || "";
-    $("markWahooDone").onclick = function(){
-      setWahooDone(b.ride.name, !b.done);
-      renderToday();
-    };
-    $("sendWahooBtn").onclick = function(){ sendWorkoutFlow(b.ride.name); };
+    if (isToday){
+      $("markWahooDone").onclick = function(){
+        setWahooDone(b.ride.name, !b.done);
+        renderToday();
+      };
+      $("sendWahooBtn").onclick = function(){ sendWorkoutFlow(b.ride.name); };
+    }
   }
-  /* Xert suggestions */
+  /* Xert suggestions (today only). */
   var s = $("suggestionsBox");
+  if (!isToday){
+    s.textContent = "Suggestions are for today.";
+    return;
+  }
   var sug = DATA.suggestions;
   var list = (sug && (sug.suggestions || sug.workouts || sug)) || [];
   if (Array.isArray(list) && list.length){
@@ -1858,75 +2057,93 @@ function renderToday(){
 }
 
 /** Renders the combined Buckets graphic: one triangle of stacked rings for
- * Today (top, centred), This week (bottom-left) and This month
- * (bottom-right), each with its label and total. The rings always render,
- * even when a period is empty — the empty outlines read as fillable
- * circles. The plain-words read for the week and month sits below the
- * triangle.
+ * the view day (top, centred), its week (bottom-left) and the 30 days
+ * leading up to it (bottom-right), each with its label, date range and
+ * total. The rings always render, even when a period is empty — the empty
+ * outlines read as fillable circles, and a short line under an empty
+ * period says why. The plain-words read for the week and the 30 days sits
+ * below the triangle.
  */
 function renderBuckets(){
-  var today = new Date();
-  var ws = mondayOf(today), we = addDays(ws, 6);
-  var ms = new Date(today.getFullYear(), today.getMonth(), 1);
-  var me = new Date(today.getFullYear(), today.getMonth()+1, 0);
+  var vd = viewDate(), isToday = isViewToday();
+  var ws = mondayOf(vd), we = addDays(ws, 6);
+  var ds = addDays(vd, -29), de = vd; /* rolling 30 days ending on the view date */
   var acts = DATA.activities || [];
   var info = DATA.info, t = DATA.targets;
-  var tx = (t && t.daily) || (t && t.target_xss) || (info && info.target_xss) || null;
-  var done = (t && t.completed) || null;
-  var todayDone = done ? (done.low || 0) + (done.high || 0) + (done.peak || 0) : 0;
-  var todayPlanned = tx ? (tx.total || (tx.low || 0) + (tx.high || 0) + (tx.peak || 0)) : 0;
-  var weekA = sumXss(acts, ws, we), weekP = plannedXss(DATA.calendar, ws, we);
-  var monA = sumXss(acts, ms, me), monP = plannedXss(DATA.calendar, ms, me);
-  /* One period of the triangle: rings + label + total. The rings always
-     render, even when nothing is planned — the empty outlines read as
-     fillable circles, not placeholders. */
-  function period(cls, label, buckets, actualTotal, plannedTotal, totalLine){
+  /* The view day's target and completed split: today from the Daily
+     Summary; a past day from the loaded history. */
+  var tx, done;
+  if (isToday){
+    tx = (t && t.daily) || (t && t.target_xss) || (info && info.target_xss) || null;
+    done = (t && t.completed) || null;
+  } else {
+    var td = targetDay(VIEW.date);
+    tx = td ? td.daily : null;
+    if (!tx || !tx.total){
+      var p = plannedXss(DATA.calendar, vd, vd);
+      tx = p.total ? p : null;
+    }
+    done = td ? td.completed : sumXss(acts, vd, vd);
+  }
+  var dayDone = done ? (done.low || 0) + (done.high || 0) + (done.peak || 0) : 0;
+  var dayPlanned = tx ? (tx.total || (tx.low || 0) + (tx.high || 0) + (tx.peak || 0)) : 0;
+  var weekA = sumXss(acts, ws, we), weekP = plannedForRange(ws, we);
+  var daysA = sumXss(acts, ds, de), daysP = plannedForRange(ds, de);
+  var todayStr = isoDay(new Date());
+  var weekIsCurrent = isoDay(ws) <= todayStr && todayStr <= isoDay(we);
+  /* One period of the triangle: rings + label + date range + total, and
+     when nothing is planned or done, one short line saying why — an empty
+     bucket should read as "this period, nothing yet", not as broken. */
+  function period(cls, label, range, kind, from, to, buckets, actualTotal, plannedTotal, totalLine){
+    var note = (!actualTotal && !plannedTotal) ? emptyPeriodNote(from, to, kind) : "";
     return '<div class="bp ' + cls + '">' + stackedRingsSVG(buckets, actualTotal, 120)
       + '<div class="bp-label">' + esc(label) + '</div>'
-      + '<div class="bp-total">' + totalLine + '</div></div>';
+      + '<div class="bp-range">' + esc(range) + '</div>'
+      + '<div class="bp-total">' + totalLine + '</div>'
+      + (note ? '<div class="bp-note">' + esc(note) + '</div>' : "") + '</div>';
   }
   $("bucketsTri").innerHTML =
-    period("bp-today", "Today", [
+    period("bp-today", isToday ? "Today" : "That day", fmtShort(vd), "day", vd, vd, [
       {label: "Low", actual: done ? (done.low || 0) : 0, planned: tx ? (tx.low || 0) : 0, color: cssVar("--low")},
       {label: "High", actual: done ? (done.high || 0) : 0, planned: tx ? (tx.high || 0) : 0, color: cssVar("--high")},
       {label: "Peak", actual: done ? (done.peak || 0) : 0, planned: tx ? (tx.peak || 0) : 0, color: cssVar("--peak")}
-    ], todayDone, todayPlanned, fmtXss(todayDone) + " of " + fmtXss(todayPlanned) + " XSS")
-    + period("", "This week", [
+    ], dayDone, dayPlanned, fmtXss(dayDone) + " of " + fmtXss(dayPlanned) + " XSS")
+    + period("", weekIsCurrent ? "This week" : "That week", fmtRange(ws, we), "week", ws, we, [
       {label: "Low", actual: weekA.low, planned: weekP.low, color: cssVar("--low")},
       {label: "High", actual: weekA.high, planned: weekP.high, color: cssVar("--high")},
       {label: "Peak", actual: weekA.peak, planned: weekP.peak, color: cssVar("--peak")}
     ], weekA.total, weekP.total, fmtXss(weekA.total) + " of " + fmtXss(weekP.total) + " XSS · " + weekA.count + " rides")
-    + period("", "This month", [
-      {label: "Low", actual: monA.low, planned: monP.low, color: cssVar("--low")},
-      {label: "High", actual: monA.high, planned: monP.high, color: cssVar("--high")},
-      {label: "Peak", actual: monA.peak, planned: monP.peak, color: cssVar("--peak")}
-    ], monA.total, monP.total, fmtXss(monA.total) + " of " + fmtXss(monP.total) + " XSS · " + monA.count + " rides");
-  $("weekReadLine").textContent = bucketRead(weekA, weekP, "week");
-  $("monthReadLine").textContent = bucketRead(monA, monP, "month");
+    + period("", "Last 30 days", fmtRange(ds, de), "30d", ds, de, [
+      {label: "Low", actual: daysA.low, planned: daysP.low, color: cssVar("--low")},
+      {label: "High", actual: daysA.high, planned: daysP.high, color: cssVar("--high")},
+      {label: "Peak", actual: daysA.peak, planned: daysP.peak, color: cssVar("--peak")}
+    ], daysA.total, daysP.total, fmtXss(daysA.total) + " of " + fmtXss(daysP.total) + " XSS · " + daysA.count + " rides");
+  $("weekReadLine").textContent = bucketRead(weekA, weekP, "this week");
+  $("daysReadLine").textContent = bucketRead(daysA, daysP, "the last 30 days");
 }
 /** Writes the plain-words read of a bucket mix: what the Low/High/Peak split is building, and how far through the prescription it is.
  * @param {Object} a - Actual XSS {low, high, peak, total}.
  * @param {Object} p - Planned XSS {low, high, peak, total}.
- * @param {string} label - "week" or "month".
+ * @param {string} name - "this week" or "the last 30 days".
  * @returns {string} The sentence to show.
  */
-function bucketRead(a, p, label){
-  if (!a.total) return "Nothing logged yet this " + label + ".";
+function bucketRead(a, p, name){
+  if (!a.total) return name === "the last 30 days" ? "Nothing logged in the last 30 days." : "Nothing logged yet " + name + ".";
   var tot = a.total || 1;
   var lowS = Math.round(a.low / tot * 100), highS = Math.round(a.high / tot * 100), peakS = Math.round(a.peak / tot * 100);
   var what;
-  if (lowS >= 70) what = "mostly endurance work — this " + label + " is building your aerobic base.";
-  else if (highS >= 35) what = "a strong threshold block — this " + label + " is building the power you can hold.";
-  else if (peakS >= 15) what = "a punchy block with short hard efforts — this " + label + " is building your top end.";
+  if (lowS >= 70) what = "mostly endurance work — " + name + " is building your aerobic base.";
+  else if (highS >= 35) what = "a strong threshold block — " + name + " is building the power you can hold.";
+  else if (peakS >= 15) what = "a punchy block with short hard efforts — " + name + " is building your top end.";
   else what = "a balanced mix across endurance, threshold and short efforts.";
   var vs = "";
   if (p.total){
     var pct = Math.round(a.total / p.total * 100);
     vs = pct >= 100 ? " You’re at " + pct + "% of what was prescribed." :
          pct >= 70 ? " You’re at " + pct + "% of what was prescribed — nearly there." :
-         " You’re at " + pct + "% of what was prescribed, with room left this " + label + ".";
+         " You’re at " + pct + "% of what was prescribed, with room left " + name + ".";
   }
-  return "This " + label + " is " + lowS + "% Low, " + highS + "% High and " + peakS + "% Peak — " + what + vs;
+  return (name === "the last 30 days" ? "The last 30 days are " : "This week is ") + lowS + "% Low, " + highS + "% High and " + peakS + "% Peak — " + what + vs;
 }
 
 /* ---------------- Threshold power history ----------------
@@ -2458,16 +2675,7 @@ function showScopeNote(){
  * @returns {Object|null} Today's calendar item.
  */
 function todayCalendarItem(){
-  var cal = DATA.calendar;
-  if (!cal) return null;
-  var items = cal.calendar || cal.items || cal.days || [];
-  if (!Array.isArray(items)) return null;
-  var today = isoDay(new Date());
-  for (var i = 0; i < items.length; i++){
-    var d = (items[i].date || items[i].day || items[i].start_date || "").slice(0,10);
-    if (d === today) return items[i];
-  }
-  return null;
+  return calendarItemFor(isoDay(new Date()));
 }
 /** Returns the path Xert uses to identify a workout, from whichever field the response carries.
  * @param {Object} w - The workout.
@@ -2928,18 +3136,9 @@ $("connectWahooBtn").onclick = async function(){
   setWahooConnStatus("Connected to SYSTM" + (j.name ? " as " + j.name : "") + ". Refresh the library to pull your plan.");
   toast("Connected to SYSTM.");
 };
-$("saveWahooTokenBtn").onclick = function(){
-  var token = $("wahooToken").value.trim();
-  if (!token){ setWahooConnStatus("Paste a SYSTM token first."); return; }
-  setWahooToken(token);
-  saveServerSettings();
-  $("wahooToken").value = "";
-  setWahooConnStatus("Token saved. Refresh the library to pull your plan.");
-  toast("SYSTM token saved.");
-};
 $("refreshWahooBtn").onclick = async function(){
   var token = getWahooToken();
-  if (!token){ setWahooConnStatus("Connect Wahoo first — sign in with your SYSTM login or paste a token."); return; }
+  if (!token){ setWahooConnStatus("Connect Wahoo first — sign in with your SYSTM login."); return; }
   setWahooConnStatus("Pulling your SYSTM plan workouts…");
   /* A wide window (90 days back, 180 ahead) so the current plan and the
      plan ahead are both covered; the list is deduped by name. */
@@ -2966,8 +3165,13 @@ $("refreshWahooBtn").onclick = async function(){
   var merged = mergeSystmRides(fresh);
   $("wahooList").value = merged.map(function(x){ return x.name + " | " + (x.mins ? x.mins + " min" : "") + (x.focus ? " | " + x.focus : ""); }).join("\n");
   $("wahooCount").textContent = merged.length + " rides saved";
-  setWahooConnStatus("Refreshed: " + fresh.length + " rides from your plan (" + merged.length + " total).");
-  toast(fresh.length ? fresh.length + " SYSTM rides pulled in." : "No plan workouts found in that date range.");
+  if (fresh.length){
+    setWahooConnStatus("Refreshed: " + fresh.length + " rides from your plan (" + merged.length + " total).");
+    toast(fresh.length + " SYSTM rides pulled in.");
+  } else {
+    setWahooConnStatus("No workouts in your SYSTM plan. The Excel upload has the full library.");
+    toast("No workouts in your SYSTM plan.");
+  }
   renderToday();
 };
 /* ---------------- Community SYSTM list (.xlsx upload) ---------------- */
@@ -3134,6 +3338,27 @@ $("overrideTargetsBtn").onclick = overrideTargetsFlow;
 $("replaceWorkoutBtn").onclick = replaceWorkoutFlow;
 $("sendWorkoutBtn").onclick = function(){ sendWorkoutFlow(); };
 $("sickBtn").onclick = sickFlow;
+/* Date picker: view any of the last 90 days. UI state only — a reload
+   returns to today. */
+var viewDateInput = $("viewDate");
+var pickerToday = isoDay(new Date());
+viewDateInput.min = isoDay(addDays(new Date(), -89));
+viewDateInput.max = pickerToday;
+viewDateInput.value = pickerToday;
+viewDateInput.addEventListener("change", function(){
+  var v = viewDateInput.value;
+  if (!v){ viewDateInput.value = VIEW.date; return; }
+  if (v < viewDateInput.min) v = viewDateInput.min;
+  if (v > viewDateInput.max) v = viewDateInput.max;
+  viewDateInput.value = v;
+  VIEW.date = v;
+  renderToday(); renderBuckets();
+});
+$("viewTodayBtn").onclick = function(){
+  viewDateInput.value = pickerToday;
+  VIEW.date = pickerToday;
+  renderToday(); renderBuckets();
+};
 $("howBtn").onclick = function(){ $("howBox").classList.toggle("hidden"); };
 $("connectBtn").onclick = startConnect;
 $("connectBtn2").onclick = startConnect;

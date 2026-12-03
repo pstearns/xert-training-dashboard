@@ -1,20 +1,25 @@
 # Xert Training Dashboard
 
 A web app for one rider's Xert data. Log in and immediately see what was
-prescribed, what you've done, and where you are — weekly and monthly
-buckets, today's prescription with a matching Wahoo ride, your program in
-plain English, and an HRV watch that suggests backing off when you're run
-down. It can also change things in Xert (adjust the plan, replace a
-workout, send a workout to Garmin / Wahoo / Zwift), but only with a preview
-and your confirmation first. Nothing is ever auto-adjusted.
+prescribed, what you've done, and where you are — weekly and rolling
+30-day buckets, today's prescription with a matching Wahoo ride, your
+program in plain English, and an HRV watch that suggests backing off when
+you're run down. It can also change things in Xert (adjust the plan,
+replace a workout, send a workout to Garmin / Wahoo / Zwift), but only with
+a preview and your confirmation first. Nothing is ever auto-adjusted.
 
 ## Features
 
 - **Buckets + Today** — one card under the Freshness strip: the buckets
   triangle (stacked concentric rings — Low outer, High middle, Peak inner —
-  for Today, this week and this month) and today's prescription with a
-  matching Wahoo ride. A **Sick today** button marks sick days, with a
-  "Sick from" date so past days can be marked too.
+  for the day, its week and the 30 days leading up to it) and today's
+  prescription with a matching Wahoo ride. A **Sick today** button marks
+  sick days, with a "Sick from" date so past days can be marked too. A
+  date picker above the buckets lets you view any of the last 90 days.
+  The third bucket is a rolling 30 days, not a calendar month — a calendar
+  month resets on the 1st, so the first week of every month looks empty.
+  Each bucket shows its date range, and an empty bucket says why in one
+  short line ("No rides yet this week.", "Sick — no rides this week.").
 
 Sick days are written into your platforms, not kept in the dashboard: each
 day gets a SICK calendar event in Intervals.icu (plus "Sick" in that day's
@@ -67,8 +72,8 @@ data** — everything is read live in your own browser:
     Settings — the proxy prefers it over the secret. The app detects the
     proxy automatically at startup.
 - **Wahoo / SYSTM rides** — connect SYSTM in Settings (sign in with your
-  SYSTM email and password, or paste a SYSTM token) and press **Refresh
-  library** to pull your plan-calendar workouts dynamically. Or upload the
+  SYSTM email and password) and press **Refresh library** to pull the
+  workouts from your SYSTM training plan. Or upload the
   community Excel list in Settings — no SYSTM token needed. The manual
   paste box is still there as a fallback for rides the API does not return.
   The list lives only in your browser (and in KV on a deployment that has
@@ -92,9 +97,9 @@ sign-in return.)
   ID and API key (from your Intervals.icu account page). Stored in your
   browser. In proxy mode the key is optional — the Worker holds one as a
   secret, and a key entered here overrides it.
-- **Wahoo / SYSTM rides**: in Settings, connect SYSTM (email + password,
-  or paste a SYSTM token) and press **Refresh library** to pull the
-  workouts from your plan calendar. You can also upload the community
+- **Wahoo / SYSTM rides**: in Settings, connect SYSTM (email + password)
+  and press **Refresh library** to pull the
+  workouts from your SYSTM training plan. You can also upload the community
   Excel list (the Wahoo forum's "SYSTM List of Cycling Workouts",
   https://wahoox.forum.wahoofitness.com/t/systm-list-of-cycling-workouts/17492)
   in Settings — it is parsed in your browser, no SYSTM token needed. The
