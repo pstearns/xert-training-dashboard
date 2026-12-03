@@ -1,0 +1,24 @@
+# Nothing in this repo should ever hold a token, key, or secret.
+# Tokens live in the browser only (localStorage). The Intervals.icu API key
+# lives in the Cloudflare Worker secret, never in a file. The Xert Client ID
+# in index.html is a public client ID by design (OAuth + PKCE, no secret)
+# and is the one exception.
+.DS_Store
+__pycache__/
+*.pyc
+
+# Local secrets and environment files (never commit these).
+.env
+.env.*
+.dev.vars
+*.local
+
+# Cloudflare Wrangler local state (may hold dev secrets and credentials).
+.wrangler/
+
+# Node (not used by the app, but keep the tree clean if tooling is added).
+node_modules/
+
+# Editors.
+.vscode/
+.idea/
