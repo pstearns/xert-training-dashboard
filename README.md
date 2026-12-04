@@ -44,11 +44,15 @@ today or later only, so past days are recorded in Intervals.icu only.
   line for the last 12 weeks. Only shown when Intervals.icu is connected.
 - **Program, in plain English** — which plan is active, how far through it
   you are, threshold power, this week's XSS, your last breakthrough.
-- **Program optimizer** — previews a Forecast AI program for each race you
+- **Program optimizer** — previews a Forecast AI **Event** program for each race you
   list in Settings and recommends the one that best improves everything, not
   just one race. It only previews; creating a program asks you to confirm
   first. Your races live only in your browser (localStorage) — the repo
-  ships with none, and no race is ever written into the code.
+  ships with none, and no race is ever written into the code. A "Hours per
+  week" lever (default 10) sets the Max Weekly Hours for the frontier line,
+  which reads Xert's Estimated Frontier for each race date and says in plain
+  words what power gain Xert rates as achievable by then — the race itself
+  is judged by the Event preview, not by the wattage gain.
 - **Change actions, each previewed and confirmed** — override today's XSS
   targets, replace today's workout (or make it a Magic Buckets day), send a
   workout to Garmin / Wahoo / Zwift, adapt or create a plan.

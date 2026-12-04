@@ -381,6 +381,14 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:18px 0}
     <section class="card" style="margin-top:16px">
       <h2>Program optimizer &mdash; which race program gets you furthest?</h2>
       <p class="lede">One program per race, previewed. Nothing is created until you approve.</p>
+      <div class="fieldrow">
+        <div>
+          <label for="optHoursInput">Hours per week</label>
+          <input type="number" id="optHoursInput" min="1" max="40" step="1" value="10">
+          <p class="small">Max weekly hours for the frontier below.</p>
+        </div>
+      </div>
+      <p class="small" id="frontierLine"></p>
       <div id="optimizerBox"><p class="small">Previews a plan for each race. Takes a few seconds.</p></div>
       <div class="btnrow" style="margin-top:10px">
         <button class="btn" id="runOptimizerBtn">Compare the programs</button>
@@ -615,7 +623,8 @@ var LS = {
   races: "xert.races",
   theme: "xert.theme",
   sick: "xert.sick_days",
-  tpHistory: "xert.tp_history"
+  tpHistory: "xert.tp_history",
+  optHours: "xert.opt_hours"
 };
 var SS = { verifier: "xert.code_verifier", state: "xert.state", pending: "xert.pending_auth" };
 
@@ -1593,6 +1602,24 @@ function getRaces(){
 function saveRaces(races){
   localStorage.setItem(LS.races, JSON.stringify(races));
   saveServerSettings();
+}
+/** The rider's typical weekly training hours, used as the Max Weekly
+ * Hours lever for the optimizer's frontier. Stored in settings (and
+ * synced), default 10. Xert's frontier lever takes 1 to 40.
+ * @returns {number} Hours per week, 1 to 40. */
+function getOptHours(){
+  var v = parseInt(localStorage.getItem(LS.optHours) || "", 10);
+  if (!isFinite(v) || v < 1) v = 10;
+  if (v > 40) v = 40;
+  return v;
+}
+/** Saves the weekly-hours lever.
+ * @param {number} h - Hours per week.
+ * @returns {number} The clamped value saved. */
+function setOptHours(h){
+  h = Math.max(1, Math.min(40, Math.round(+h || 10)));
+  localStorage.setItem(LS.optHours, String(h));
+  return h;
 }
 /* Match a Wahoo ride to today's prescription. Prefers undone rides, then focus, then duration. */
 /** Works out which focus today's XSS target trains most: VO2 when Peak is a large share, threshold when High dominates, otherwise endurance. Used to match a Wahoo ride to the prescription.
@@ -2627,6 +2654,43 @@ function optimizerForm(){
       + '<span class="mono" style="text-align:right;white-space:nowrap;flex-shrink:0">' + esc(r.date) + '<br>' + esc(r.type) + ' · ' + esc(r.terrain) + '<br>' + r.duration + ' min</span></div>';
   }).join("");
 }
+/** Formats a YYYY-MM-DD race date as a short "Mar 15" for the frontier line.
+ * @param {string} s - The ISO date.
+ * @returns {string} The short date. */
+function shortRaceDate(s){
+  try { return parseDay(s).toLocaleDateString("en-US", {month:"short", day:"numeric"}); }
+  catch(e){ return s; }
+}
+/** Reads Xert's Estimated Frontier for each race date at the given weekly
+ * hours (GET /oauth/v2/plan/frontier with the max_weekly_hours lever) and
+ * renders the plain-words line: the power gain Xert rates as achievable
+ * by each race date. Only values Xert actually returns are shown — a race
+ * whose frontier call fails is left out, never invented. The frontier is
+ * about a wattage gain, not the race itself: the Event previews below are
+ * what say whether the race is achievable.
+ * @param {Array} races - The races (each with date).
+ * @param {number} hours - Max weekly hours for the frontier lever.
+ * @returns {Promise<void>} */
+async function loadFrontierLine(races, hours){
+  var el = $("frontierLine");
+  if (!el) return;
+  var sorted = races.slice().sort(function(a, b){ return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+  var bits = [];
+  for (var i = 0; i < sorted.length; i++){
+    var r = sorted[i];
+    try {
+      var f = await xertGet("/oauth/v2/plan/frontier?date=" + encodeURIComponent(r.date) + "&max_weekly_hours=" + hours);
+      /* fine_up_to is the most Xert rates as achievable (90% of the gain);
+         fall back to the full frontier when it is absent. */
+      var imp = f && f.fine_up_to && typeof f.fine_up_to.improvement === "number" ? f.fine_up_to.improvement
+        : (f && f.frontier && typeof f.frontier.improvement === "number" ? f.frontier.improvement : null);
+      if (imp != null && isFinite(imp)) bits.push("+" + Math.round(imp) + "W by " + shortRaceDate(r.date));
+    } catch(e){ /* skip this race — its frontier is unknown, not zero */ }
+  }
+  if (!bits.length){ el.textContent = "Couldn't read the frontier from Xert."; return; }
+  var joined = bits.length === 1 ? bits[0] : bits.slice(0, -1).join(", ") + " and " + bits[bits.length - 1];
+  el.textContent = "Xert says a power gain of about " + joined + " is achievable at " + hours + (hours === 1 ? " hour" : " hours") + " a week.";
+}
 /** Previews a program for each of the rider's races with Xert's Forecast AI (plan/create/preview) and renders the comparison. When a preview isn't rated "fine" it tries one easier lever (Polar specificity) as an alternative. Nothing is created — preview only.
  * @returns {Promise<void>}
  */
@@ -2641,9 +2705,15 @@ async function runOptimizer(){
   btn.disabled = true;
   $("applyPlanBtn").disabled = true;
   box.innerHTML = '<p class="small">Previewing a plan for each of your races with Xert&rsquo;s Forecast AI…</p>';
+  /* The frontier line loads on its own — it is a set of quick GETs, while
+     the Event previews below take seconds each. */
+  loadFrontierLine(races, getOptHours());
   var rows = [];
   for (var i = 0; i < races.length; i++){
     var r = races[i];
+    /* Event preview. plan/create takes no hours parameter — the preview
+       uses the rider's Xert availability. The weekly-hours lever drives
+       the frontier line above, not this call. */
     var body = {type:"event", target_date:r.date, event_type:r.type, terrain:r.terrain, duration:r.duration, specificity:"Mixed"};
     try {
       var prev = await xertPost("/oauth/v2/plan/create/preview", body);
@@ -3214,6 +3284,7 @@ function updateIcuSettingsUI(){
 function restoreSettings(){
   $("icuId").value = localStorage.getItem(LS.icuId) || "";
   $("icuKey").value = localStorage.getItem(LS.icuKey) || "";
+  $("optHoursInput").value = getOptHours();
   var wl = getWahooList();
   if (wl.length){
     $("wahooList").value = wl.map(function(r){ return r.name + " | " + (r.mins ? r.mins + " min" : "") + (r.focus ? " | " + r.focus : ""); }).join("\n");
@@ -3449,6 +3520,8 @@ function deleteRace(key){
  */
 function refreshOptimizerAndProgram(){
   $("optimizerBox").innerHTML = '<p class="small">Previews a plan for each race. Takes a few seconds.</p>' + optimizerForm();
+  $("frontierLine").textContent = "";
+  optimizerResult = null;
   $("applyPlanBtn").disabled = true;
   $("optimizerNote").textContent = "";
   renderProgram();
@@ -3490,6 +3563,15 @@ $("refreshBtn").onclick = async function(){
   $("refreshBtn").disabled = false;
 };
 $("runOptimizerBtn").onclick = runOptimizer;
+/* Weekly-hours lever: saves the value (synced across devices) and, when
+   optimizer results are already shown, refreshes just the frontier line —
+   the Event previews do not take a hours parameter, so they do not rerun. */
+$("optHoursInput").addEventListener("change", function(){
+  var h = setOptHours($("optHoursInput").value);
+  $("optHoursInput").value = h;
+  saveServerSettings();
+  if (optimizerResult) loadFrontierLine(getRaces(), h);
+});
 $("overrideTargetsBtn").onclick = overrideTargetsFlow;
 $("replaceWorkoutBtn").onclick = replaceWorkoutFlow;
 $("sendWorkoutBtn").onclick = function(){ sendWorkoutFlow(); };
@@ -3532,6 +3614,8 @@ function renderAll(){
   renderHrv();
   renderProgram();
   $("optimizerBox").innerHTML = '<p class="small">Previews a plan for each race. Takes a few seconds.</p>' + optimizerForm();
+  $("frontierLine").textContent = "";
+  optimizerResult = null;
   $("applyPlanBtn").disabled = true;
 }
 /* ---------------- Colour theme (light / dark) ----------------
@@ -3602,6 +3686,7 @@ function collectSettings(){
     wahooToken: getWahooToken(),
     sickDays: getSickDays(),
     tpHistory: getTpHistory(),
+    optHours: getOptHours(),
     theme: currentTheme()
   };
 }
@@ -3622,6 +3707,7 @@ function applySettings(s){
   if (typeof s.wahooToken === "string" && s.wahooToken.trim()) localStorage.setItem(LS.wahooToken, s.wahooToken);
   if (Array.isArray(s.sickDays) && (s.sickDays.length || !getSickDays().length)) localStorage.setItem(LS.sick, JSON.stringify(s.sickDays));
   if (Array.isArray(s.tpHistory) && (s.tpHistory.length || !getTpHistory().length)) localStorage.setItem(LS.tpHistory, JSON.stringify(s.tpHistory));
+  if (typeof s.optHours === "number" && s.optHours >= 1 && s.optHours <= 40) localStorage.setItem(LS.optHours, String(Math.round(s.optHours)));
   if (s.theme === "light" || s.theme === "dark") applyTheme(s.theme);
 }
 /** Whether a settings object holds anything worth syncing (a non-empty
@@ -3635,7 +3721,8 @@ function hasMeaningfulSettings(s){
   function nonEmptyString(v){ return typeof v === "string" && v.trim().length > 0; }
   return nonEmptyList(s.races) || nonEmptyList(s.wahoo) || nonEmptyList(s.wahooDone)
     || nonEmptyString(s.icuId) || nonEmptyString(s.icuKey) || nonEmptyString(s.wahooToken)
-    || nonEmptyList(s.sickDays) || nonEmptyList(s.tpHistory);
+    || nonEmptyList(s.sickDays) || nonEmptyList(s.tpHistory)
+    || (typeof s.optHours === "number" && s.optHours !== 10);
 }
 /** Whether this device's localStorage holds anything worth syncing.
  * @returns {boolean} True when the local copy has real settings. */
