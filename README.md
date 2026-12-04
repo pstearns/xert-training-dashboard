@@ -75,6 +75,14 @@ data** — everything is read live in your own browser:
     adds the Authorization header server-side. You can also enter a key in
     Settings — the proxy prefers it over the secret. The app detects the
     proxy automatically at startup.
+- **Garmin** — blood oxygen (SpO2) only, read-only, through a
+  same-origin Worker (`functions/api/garmin`). Garmin's Personal API
+  sends no CORS headers, so the browser cannot call it at all — there
+  is no direct mode. The Worker exchanges your Personal API key for a
+  short-lived JWT and returns only the SpO2 series for the last 7 days.
+  Enter the key in Settings (it stays in your browser), or hold it as a
+  `GARMIN_API_KEY` Worker secret. The app detects the proxy
+  automatically at startup; without it there is no SpO2 card.
 - **Wahoo / SYSTM rides** — connect SYSTM in Settings (sign in with your
   SYSTM email and password) and press **Refresh library** to pull the
   workouts from your SYSTM training plan. Or upload the
@@ -101,6 +109,11 @@ sign-in return.)
   ID and API key (from your Intervals.icu account page). Stored in your
   browser. In proxy mode the key is optional — the Worker holds one as a
   secret, and a key entered here overrides it.
+- **Garmin** (SpO2 card): in Settings, enter your Personal API key
+  (Garmin Connect → Settings → Personal API Key, 1-year expiry). Stored
+  in your browser. SpO2 needs the Cloudflare proxy — on localhost there
+  is no card. In proxy mode the key is optional — the Worker holds one
+  as a secret, and a key entered here overrides it.
 - **Wahoo / SYSTM rides**: in Settings, connect SYSTM (email + password)
   and press **Refresh library** to pull the
   workouts from your SYSTM training plan. You can also upload the community
@@ -141,7 +154,7 @@ stored on any server.
 4. Run it locally (`python3 serve.py`, open <http://localhost:8000>) or
    deploy it to Cloudflare Pages (below, using your own domain and your own
    Client ID).
-5. In Settings, enter your own Intervals.icu athlete ID + API key, and
+5. In Settings, enter your own Intervals.icu athlete ID + API key, your own Garmin Personal API key (for SpO2), and
    paste your own Wahoo ride list. Each is stored only in your browser.
 6. If you deploy it on Cloudflare and want the key kept server-side, set
    your own `INTERVALS_ICU_API_KEY` Worker secret (below) — the app will
@@ -153,9 +166,9 @@ stored on any server.
   Cloudflare deployment with the KV binding, they are also synced to
   Cloudflare KV keyed to your Access email. See "Settings storage" below.
 - **No server-stored data except the optional settings sync.** Tokens, the
-  Intervals.icu key and the Wahoo list live in the rider's own browser by
-  default. The hosted copy is static files plus the Intervals.icu proxy
-  Function and the settings store Function.
+  Intervals.icu key, the Garmin key and the Wahoo list live in the rider's own browser by
+  default. The hosted copy is static files plus the Intervals.icu and Garmin
+  proxy Functions and the settings store Function.
 - **Xert tokens are never stored in KV.** Xert OAuth tokens stay in browser
   localStorage (per-device OAuth, as they should). The Intervals.icu key
   and the Wahoo token ARE synced to KV (your own KV, keyed to your Access
@@ -168,6 +181,12 @@ stored on any server.
   KV) only. On the Cloudflare deployment it can also be held as an
   encrypted Worker secret instead — the proxy prefers a key entered in
   Settings over the secret.
+- **Garmin Personal API key** is a long-lived credential for your Garmin
+  account. Same rule: your browser (and your own KV) only, or held as an
+  encrypted Worker secret (`GARMIN_API_KEY`) instead — the proxy prefers
+  a key entered in Settings over the secret. The dashboard only ever
+  asks Garmin for the last 7 days of daily summaries, and only the SpO2
+  numbers come back.
 - **The proxy is not an open proxy.** It only forwards the two read
   endpoints the dashboard uses (`athlete/{id}/wellness`,
   `athlete/{id}/activities`), only accepts GET, and sets no CORS headers,
@@ -275,7 +294,7 @@ fails with a redirect mismatch. (Xert allows the browser to call the API
 from registered web origins, so the hosted origin works once the redirect
 is registered.)
 
-### 4. Set the Intervals.icu Worker secret (optional)
+### 4. Set the Worker secrets (optional)
 
 The proxy (`functions/api/intervals`) reads the key from the
 `INTERVALS_ICU_API_KEY` secret. This is optional — you can instead enter
@@ -286,6 +305,13 @@ at the prompt when asked:
 
 ```sh
 wrangler pages secret put INTERVALS_ICU_API_KEY --project-name xert-training-dashboard
+```
+
+The Garmin proxy (`functions/api/garmin`) works the same way with a
+`GARMIN_API_KEY` secret:
+
+```sh
+wrangler pages secret put GARMIN_API_KEY --project-name xert-training-dashboard
 ```
 
 Or in the dashboard: Workers & Pages → xert-training-dashboard →
@@ -301,7 +327,8 @@ the latest deployment in the dashboard.
 Without the secret the proxy answers 503 unless a key is entered in
 Settings, which the proxy then uses. With the secret set, the app detects
 the proxy at startup and uses the secret unless a key is entered in
-Settings, which takes precedence.
+Settings, which takes precedence. The same applies to the Garmin proxy
+and its `GARMIN_API_KEY` secret.
 
 ### 5. Lock it behind Cloudflare Access
 

@@ -364,6 +364,12 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:18px 0}
       <div id="intervalsBody"></div>
     </section>
 
+    <!-- SpO2 card: only shown when Garmin is connected -->
+    <section class="card hidden" id="spo2Card" style="margin-top:16px">
+      <h2>Blood oxygen (SpO2)</h2>
+      <div id="spo2Body"></div>
+    </section>
+
     <div class="grid two" style="margin-top:16px">
       <section class="card" id="hrvCard">
         <h2>HRV watch</h2>
@@ -416,6 +422,16 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:18px 0}
             <button class="btn ghost small" id="clearIcuBtn">Clear</button>
           </div>
           <p class="small" id="icuStatus" style="margin-top:8px"></p>
+          <hr class="sep">
+          <h3>Garmin (SpO2)</h3>
+          <p class="small">Your Garmin Personal API key, for blood oxygen. It stays in this browser, like the Intervals.icu key.</p>
+          <label for="garminKey">Personal API key</label>
+          <input type="password" id="garminKey" placeholder="API key from Garmin Connect → Settings → Personal API Key" autocomplete="off">
+          <div class="btnrow" style="margin-top:10px">
+            <button class="btn ghost small" id="saveGarminBtn">Save</button>
+            <button class="btn ghost small" id="clearGarminBtn">Clear</button>
+          </div>
+          <p class="small" id="garminStatus" style="margin-top:8px"></p>
         </div>
         <div>
           <h3 style="margin-top:0">Connect Wahoo (SYSTM)</h3>
@@ -617,6 +633,7 @@ var LS = {
   user: "xert.user",
   icuId: "xert.icu_id",
   icuKey: "xert.icu_key",
+  garminKey: "xert.garmin_key",
   wahoo: "xert.wahoo_list",
   wahooDone: "xert.wahoo_done",
   wahooToken: "xert.wahoo_token",
@@ -1313,6 +1330,88 @@ async function icuGetWellnessDay(date){
     throw e;
   }
 }
+/* ---------------- Garmin client ----------------
+   Blood oxygen (SpO2) only, read-only, through the same-origin Pages
+   Function (functions/api/garmin). Garmin's Personal API sends no CORS
+   headers, so the browser cannot call it directly — and the
+   key-to-JWT exchange has to happen server-side. There is no direct
+   mode: without the proxy (local use, or another rider's copy without
+   the function) the SpO2 card stays off. The key comes from Settings
+   (X-Garmin-Key header, preferred) or the Worker's GARMIN_API_KEY
+   secret. The proxy's __ping says whether any key is available, so the
+   dashboard knows whether SpO2 can load. */
+var GARMIN_PROXY_PATH = "/api/garmin";
+/* "proxy" when the same-origin function answered __ping, "none" when it
+   did not. Detected at startup by detectGarminProxy(). */
+var garminMode = "none";
+/* True when the proxy says a key is available (Settings key or Worker secret). */
+var garminKeyAvailable = false;
+/** Reads the Garmin Personal API key the rider entered in Settings (localStorage, this browser only).
+ * @returns {string} The stored key ("" when not set).
+ */
+function garminCreds(){
+  return (localStorage.getItem(LS.garminKey) || "").trim();
+}
+/* True when the app has what it needs to read Garmin SpO2: the proxy is
+   up and a key is available (in Settings, or held by the Worker). */
+/** True when the app can read Garmin SpO2.
+ * @returns {boolean} Whether SpO2 can load.
+ */
+function garminReady(){
+  return garminMode === "proxy" && garminKeyAvailable;
+}
+/** Detects whether a same-origin Garmin proxy (Pages Function) is available, by probing /api/garmin/__ping. On success the app uses proxy mode; otherwise the SpO2 card stays off. The probe is short so a slow origin never holds up startup.
+ * @returns {Promise<boolean>} True when the proxy answered.
+ */
+async function detectGarminProxy(){
+  try {
+    var headers = {};
+    var key = garminCreds();
+    if (key) headers["X-Garmin-Key"] = key;
+    var ctl = new AbortController();
+    var timer = setTimeout(function(){ ctl.abort(); }, 3000);
+    var r = await fetch(GARMIN_PROXY_PATH + "/__ping", {method: "GET", headers: headers, signal: ctl.signal});
+    clearTimeout(timer);
+    if (r.ok){
+      var j = null;
+      try { j = await r.json(); } catch(e){}
+      garminMode = "proxy";
+      garminKeyAvailable = !!(j && j.key);
+      return true;
+    }
+  } catch(e){ /* no proxy on this origin — no SpO2 */ }
+  garminMode = "none";
+  garminKeyAvailable = false;
+  return false;
+}
+/** Calls the same-origin Garmin proxy (GET /api/garmin/spo2?oldest=…&newest=…). A key stored in Settings is sent to the proxy to override the Worker's secret key. Otherwise the Worker uses its own secret.
+ * @param {string} path - The proxy path, including any query string.
+ * @returns {Promise<Object>} The parsed JSON response ({days: [...]}).
+ */
+async function garminFetch(path){
+  var headers = {"Accept": "application/json"};
+  var storedKey = garminCreds();
+  if (storedKey) headers["X-Garmin-Key"] = storedKey;
+  var r = await fetch(GARMIN_PROXY_PATH + path, {headers: headers});
+  if (r.status === 503){
+    var j503 = null;
+    try { j503 = await r.json(); } catch(e){}
+    throw new Error((j503 && j503.message) || "The Garmin proxy is up but no API key is set. Enter the key in Settings, or set the GARMIN_API_KEY secret on the Cloudflare Worker (see README), then refresh.");
+  }
+  if (r.status === 401) throw new Error("Garmin refused the Personal API key. Check the key in Settings or the GARMIN_API_KEY secret on the Cloudflare Worker.");
+  if (!r.ok) throw new Error("Garmin (via proxy) returned HTTP " + r.status + ".");
+  return r.json();
+}
+/** Loads Garmin SpO2 rows (date, daily average, lowest, latest) for the last N days.
+ * @param {number} [days=7] - How many days back to load.
+ * @returns {Promise<Array>} The SpO2 rows, oldest first.
+ */
+async function loadSpo2(days){
+  var to = new Date(), from = addDays(to, -((days || 7) - 1));
+  var res = await garminFetch("/spo2?oldest=" + isoDay(from) + "&newest=" + isoDay(to));
+  return (res && res.days) || [];
+}
+
 /** Loads Intervals.icu wellness rows (HRV, resting HR, sleep) for the last N days.
  * @param {number} [days=60] - How many days back to load.
  * @returns {Promise<Array>} The wellness rows, oldest first.
@@ -1666,7 +1765,7 @@ function matchWahoo(target, wotd){
 
 /* ---------------- Data loading ---------------- */
 var DATA = {user:null, info:null, targets:null, calendar:null, activities:[], history:null,
-  status:null, suggestions:null, breakthroughs:[], program:null, icuWellness:null,
+  status:null, suggestions:null, breakthroughs:[], program:null, icuWellness:null, garminSpo2:null,
   targetDays:{}}; /* Daily Summary history, by YYYY-MM-DD: {daily, completed} Low/High/Peak per day, last 90 days. */
 
 /** Loads everything the dashboard needs from Xert (profile, training info, daily summary, calendar, status, fitness history, suggestions, breakthroughs, activities for the last 90 days, program progress) and, when configured, Intervals.icu wellness and activities. A 404 on an optional endpoint is treated as "not available", not an error; other failures are collected and shown.
@@ -1750,6 +1849,12 @@ async function loadAll(){
      proxy mode needs just the athlete ID, direct mode needs the ID and the key). */
   if (icuReady()){
     DATA.icuWellness = await safe(loadWellness(90), "Intervals.icu wellness");
+  }
+
+  /* Garmin SpO2 (only when the proxy is up and a key is available —
+     in Settings, or held by the Worker as a secret). */
+  if (garminReady()){
+    DATA.garminSpo2 = await safe(loadSpo2(7), "Garmin SpO2");
   }
   var errBox = $("loadError");
   if (errs.length){
@@ -1987,9 +2092,10 @@ function lineChart(points, w, h){
  * @param {number} [w=560] - Chart width.
  * @param {number} [h=90] - Chart height.
  * @param {Object} [band] - Optional baseline band {lo, hi}.
+ * @param {string} [label] - Chart label for screen readers.
  * @returns {string} SVG markup.
  */
-function sparkline(vals, w, h, band){
+function sparkline(vals, w, h, band, label){
   /* vals: numbers (null = missing). band: {lo, hi} baseline band. */
   w = w || 560; h = h || 90;
   var pad = {l: 6, r: 14, t: 8, b: 8};
@@ -2000,7 +2106,7 @@ function sparkline(vals, w, h, band){
   if (max - min < 5){ min -= 3; max += 3; }
   function X(i){ return pad.l + (w - pad.l - pad.r) * (vals.length <= 1 ? 0.5 : i / (vals.length - 1)); }
   function Y(v){ return pad.t + (h - pad.t - pad.b) * (1 - (v - min) / (max - min)); }
-  var s = '<svg viewBox="0 0 ' + w + ' ' + h + '" style="width:100%;height:auto" role="img" aria-label="HRV sparkline">';
+  var s = '<svg viewBox="0 0 ' + w + ' ' + h + '" style="width:100%;height:auto" role="img" aria-label="' + esc(label || "HRV sparkline") + '">';
   if (band){
     s += '<rect x="' + pad.l + '" y="' + Y(band.hi).toFixed(1) + '" width="' + (w - pad.l - pad.r) + '" height="' + Math.max(2, Y(band.lo) - Y(band.hi)).toFixed(1) + '" fill="' + cssVar("--band") + '"/>';
   }
@@ -2567,6 +2673,42 @@ function renderIntervals(){
     html += kv("eFTP", Math.round(pts[0].v) + " W");
   }
   body.innerHTML = html;
+  if (card) card.classList.remove("hidden");
+}
+
+/* ---------------- SpO2 card ----------------
+   Blood oxygen from Garmin, direct — the 7-day average is the headline,
+   with the latest day and the lowest of the week under it, and the last
+   7 days as a line. Intervals.icu does not carry SpO2, so this is the
+   only SpO2 on the dashboard. The card shows only when Garmin is
+   connected; otherwise it stays hidden with no empty state. */
+/** Renders the SpO2 card from the Garmin data. Shows only when Garmin
+ * is connected (the proxy answered and a key is available) and the
+ * load returned days.
+ */
+function renderSpo2(){
+  var card = $("spo2Card"), body = $("spo2Body");
+  var days = DATA.garminSpo2;
+  if (!garminReady() || !days || !days.length){
+    if (card) card.classList.add("hidden");
+    return;
+  }
+  var rows = days.filter(function(d){ return d && d.avg != null; }).sort(function(a, b){ return a.date < b.date ? -1 : 1; });
+  if (!rows.length){
+    if (card) card.classList.add("hidden");
+    return;
+  }
+  var last = rows[rows.length - 1];
+  var avg = rows.reduce(function(s, r){ return s + r.avg; }, 0) / rows.length;
+  var low = Math.min.apply(null, rows.map(function(r){ return r.avg; }));
+  var lastLabel = last.date;
+  try { lastLabel = new Date(last.date + "T12:00:00").toLocaleDateString("en-US", {month:"short", day:"numeric"}); } catch(e){}
+  body.innerHTML =
+    '<div class="stat-row"><div class="stat"><div class="num">' + Math.round(avg) + '%</div><div class="lbl">7-day average</div></div>'
+    + '<div class="stat"><div class="num">' + Math.round(last.avg) + '%</div><div class="lbl">Latest (' + esc(lastLabel) + ')</div></div>'
+    + '<div class="stat"><div class="num">' + Math.round(low) + '%</div><div class="lbl">Lowest this week</div></div></div>'
+    + '<div style="margin-top:10px">' + sparkline(rows.map(function(r){ return r.avg; }), 560, 90, null, "SpO2 sparkline") + '</div>'
+    + '<p class="small" style="margin-top:8px">Direct from your Garmin. Intervals.icu has no SpO2.</p>';
   if (card) card.classList.remove("hidden");
 }
 
@@ -3327,6 +3469,7 @@ function updateIcuSettingsUI(){
 function restoreSettings(){
   $("icuId").value = localStorage.getItem(LS.icuId) || "";
   $("icuKey").value = localStorage.getItem(LS.icuKey) || "";
+  $("garminKey").value = localStorage.getItem(LS.garminKey) || "";
   $("optHoursInput").value = getOptHours();
   var wl = getWahooList();
   if (wl.length){
@@ -3340,6 +3483,10 @@ function restoreSettings(){
     var c = icuCreds();
     $("icuStatus").textContent = (c.id && c.key) ? "Intervals.icu saved." : "";
   }
+  var gk = garminCreds();
+  if (garminReady()) $("garminStatus").textContent = gk ? "Garmin SpO2 on." : "Garmin SpO2 on (Worker key).";
+  else if (gk) $("garminStatus").textContent = "Garmin key saved — SpO2 needs the Cloudflare proxy.";
+  else $("garminStatus").textContent = "";
 }
 $("saveIcuBtn").onclick = function(){
   var id = $("icuId").value.trim(), key = $("icuKey").value.trim();
@@ -3369,6 +3516,27 @@ $("clearIcuBtn").onclick = function(){
   $("icuId").value = ""; $("icuKey").value = ""; $("icuStatus").textContent = "Cleared.";
   saveServerSettings();
   DATA.icuWellness = null; renderHrv(); renderHeatmap();
+};
+$("saveGarminBtn").onclick = function(){
+  var key = $("garminKey").value.trim();
+  if (!key){ $("garminStatus").textContent = "Enter your Garmin Personal API key."; return; }
+  localStorage.setItem(LS.garminKey, key);
+  $("garminStatus").textContent = "Saved. Loading SpO2…";
+  /* The Garmin key is also synced to the server copy (the Xert tokens
+     are never synced). */
+  saveServerSettings();
+  /* Re-detect the proxy now the key is present — the startup probe ran
+     before the key existed, so it could not have said a key is
+     available. */
+  detectGarminProxy().then(function(){
+    loadAll().then(renderAll).catch(function(e){ toast("Garmin: " + e.message, 5000); });
+  });
+};
+$("clearGarminBtn").onclick = function(){
+  localStorage.removeItem(LS.garminKey);
+  $("garminKey").value = ""; $("garminStatus").textContent = "Cleared.";
+  saveServerSettings();
+  DATA.garminSpo2 = null; renderSpo2();
 };
 $("saveWahooBtn").onclick = function(){
   var rides = parseWahooList($("wahooList").value);
@@ -3654,6 +3822,7 @@ function renderAll(){
   renderFitness();
   renderHeatmap();
   renderIntervals();
+  renderSpo2();
   renderHrv();
   renderProgram();
   $("optimizerBox").innerHTML = '<p class="small">Previews a plan for each race. Takes a few seconds.</p>' + optimizerForm();
@@ -3712,13 +3881,13 @@ function toggleTheme(){
      addition to localStorage. The browser copy remains the working copy; KV
      is the cross-device copy. A failed fetch or save is non-fatal — the app
      keeps working on localStorage and never blocks on the server.
-   Xert OAuth tokens are NEVER sent to KV. The Intervals.icu API key and the
+   Xert OAuth tokens are NEVER sent to KV. The Intervals.icu API key, the Garmin Personal API key and the
    Wahoo SYSTM token ARE synced (they are the rider's own credentials, kept
    in their own KV, keyed to their Access email) so they follow the rider
    across devices like the rest of Settings. */
 var settingsStoreAvailable = false;
-/** Collects the settings to sync, from localStorage. The Intervals.icu API key and the Wahoo SYSTM token are included, so they follow the rider across devices. The Xert tokens are deliberately not included.
- * @returns {{races: Array, wahoo: Array, wahooDone: Array, icuId: string, icuKey: string, wahooToken: string, theme: string}} The settings object. */
+/** Collects the settings to sync, from localStorage. The Intervals.icu API key, the Garmin Personal API key and the Wahoo SYSTM token are included, so they follow the rider across devices. The Xert tokens are deliberately not included.
+ * @returns {{races: Array, wahoo: Array, wahooDone: Array, icuId: string, icuKey: string, garminKey: string, wahooToken: string, theme: string}} The settings object. */
 function collectSettings(){
   return {
     races: getRaces(),
@@ -3726,6 +3895,7 @@ function collectSettings(){
     wahooDone: getWahooDone(),
     icuId: (localStorage.getItem(LS.icuId) || "").trim(),
     icuKey: (localStorage.getItem(LS.icuKey) || "").trim(),
+    garminKey: (localStorage.getItem(LS.garminKey) || "").trim(),
     wahooToken: getWahooToken(),
     sickDays: getSickDays(),
     tpHistory: getTpHistory(),
@@ -3747,6 +3917,7 @@ function applySettings(s){
   if (Array.isArray(s.wahooDone) && (s.wahooDone.length || !getWahooDone().length)) localStorage.setItem(LS.wahooDone, JSON.stringify(s.wahooDone));
   if (typeof s.icuId === "string" && s.icuId.trim()) localStorage.setItem(LS.icuId, s.icuId);
   if (typeof s.icuKey === "string" && s.icuKey.trim()) localStorage.setItem(LS.icuKey, s.icuKey);
+  if (typeof s.garminKey === "string" && s.garminKey.trim()) localStorage.setItem(LS.garminKey, s.garminKey);
   if (typeof s.wahooToken === "string" && s.wahooToken.trim()) localStorage.setItem(LS.wahooToken, s.wahooToken);
   if (Array.isArray(s.sickDays) && (s.sickDays.length || !getSickDays().length)) localStorage.setItem(LS.sick, JSON.stringify(s.sickDays));
   if (Array.isArray(s.tpHistory) && (s.tpHistory.length || !getTpHistory().length)) localStorage.setItem(LS.tpHistory, JSON.stringify(s.tpHistory));
@@ -3763,7 +3934,7 @@ function hasMeaningfulSettings(s){
   function nonEmptyList(a){ return Array.isArray(a) && a.length > 0; }
   function nonEmptyString(v){ return typeof v === "string" && v.trim().length > 0; }
   return nonEmptyList(s.races) || nonEmptyList(s.wahoo) || nonEmptyList(s.wahooDone)
-    || nonEmptyString(s.icuId) || nonEmptyString(s.icuKey) || nonEmptyString(s.wahooToken)
+    || nonEmptyString(s.icuId) || nonEmptyString(s.icuKey) || nonEmptyString(s.garminKey) || nonEmptyString(s.wahooToken)
     || nonEmptyList(s.sickDays) || nonEmptyList(s.tpHistory)
     || (typeof s.optHours === "number" && s.optHours !== 10);
 }
@@ -3903,6 +4074,9 @@ async function init(){
   /* Detect the Intervals.icu proxy first, so Settings and the HRV watch
      know whether the API key lives in the Worker or in this browser. */
   await detectIcuProxy();
+  /* Detect the Garmin proxy too, so Settings and the SpO2 card know
+     whether SpO2 can load on this deployment. */
+  await detectGarminProxy();
   /* Pull the cross-device settings copy when the store is available. This
      runs before restoreSettings so the form shows the server values, and
      before loadAll so the data load uses them. A failed fetch is non-fatal

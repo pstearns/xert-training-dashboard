@@ -33,6 +33,11 @@
 # That is the Intervals.icu API key the functions/api/intervals proxy uses.
 # Without it the proxy answers 503 and the dashboard falls back to asking
 # for the key in Settings (direct-browser mode).
+#   wrangler pages secret put GARMIN_API_KEY --project-name xert-training-dashboard
+# That is the Garmin Personal API key the functions/api/garmin proxy uses.
+# Without it the proxy answers 503 unless a key is entered in Settings.
+# There is no direct-browser mode for Garmin (Garmin sends no CORS
+# headers), so without the proxy or a key there is no SpO2 card.
 #
 # Locking the personal instance to one person is done with Cloudflare
 # Access (Zero Trust) in the Cloudflare dashboard, not in code:
