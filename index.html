@@ -22,6 +22,7 @@
   --low:#2e7d6b;
   --high:#b7791f;
   --peak:#a63a2e;
+  --over:#0284c7; /* over plan: one clear sky blue, distinct from the green/amber/red buckets, still in the cyan family. */
   --good:#0e7490;
   --warn:#b7791f;
   --bad:#a63a2e;
@@ -50,6 +51,7 @@
   --low:#4aa897;
   --high:#d19a3a;
   --peak:#c96a5a;
+  --over:#38bdf8;
   --good:#4db8c9;
   --warn:#d19a3a;
   --bad:#c96a5a;
@@ -299,6 +301,7 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:18px 0}
         <span><span class="sw" style="background:var(--low)"></span>Low</span>
         <span><span class="sw" style="background:var(--high)"></span>High</span>
         <span><span class="sw" style="background:var(--peak)"></span>Peak</span>
+        <span><span class="sw" style="background:var(--over)"></span>Over plan</span>
       </div>
       <div style="margin-top:12px">
         <p class="small" id="weekReadLine" style="margin:0 0 6px"></p>
@@ -700,6 +703,28 @@ function isoDay(d){
  * @returns {Date} The date at local midnight.
  */
 function parseDay(s){ var p = s.split("-"); return new Date(+p[0], +p[1]-1, +p[2]); }
+/** The local day an activity falls on, as YYYY-MM-DD. Xert returns
+ * start_date as an ISO timestamp in UTC, so slicing its first 10
+ * characters gives the UTC date — a ride done in the local evening
+ * (after 5pm in Phoenix) lands on the next UTC day, and a single-day
+ * filter then misses it. Parsing the timestamp and formatting it
+ * locally puts the ride on the right day. A plain YYYY-MM-DD string
+ * is already a day, so it is returned as-is.
+ * @param {Object} a - The activity.
+ * @returns {string} The local day, or "" when there is no start date. */
+function actDay(a){
+  var s = String((a && a.start_date) || "").trim();
+  if (!s) return "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  if (/^\d{10}$/.test(s)) return isoDay(new Date(+s * 1000));
+  if (/^\d{13}$/.test(s)) return isoDay(new Date(+s));
+  var d = new Date(s);
+  return isNaN(d.getTime()) ? s.slice(0,10) : isoDay(d);
+}
+/** "1 ride" / "17 rides" — the count with the right singular.
+ * @param {number} n - The ride count.
+ * @returns {string} The count with "ride" or "rides". */
+function rideCount(n){ return n + (n === 1 ? " ride" : " rides"); }
 /** Returns a new Date n days after the given one (the input is not mutated).
  * @param {Date} d - The starting date.
  * @param {number} n - Days to add (negative to go back).
@@ -1686,7 +1711,7 @@ async function loadAll(){
 function sumXss(acts, from, to){
   var out = {low:0, high:0, peak:0, total:0, count:0, minutes:0, distance:0};
   acts.forEach(function(a){
-    var d = (a.start_date || "").slice(0,10);
+    var d = actDay(a);
     if (!d || d < isoDay(from) || d > isoDay(to)) return;
     var s = a.summary || {};
     var x = s.xss || {};
@@ -1784,11 +1809,24 @@ function isRide(a){
 }
 
 /* ---------------- SVG helpers ---------------- */
+/** The fill for one bucket ring: full when there was no plan but work
+ * was done, actual/planned (capped at 1) otherwise, and empty only
+ * when nothing was done. A bucket is "over" when actual beats planned
+ * (including over a plan of zero), and over rings render in the over
+ * colour so overfilling reads at a glance.
+ * @param {number} actual - XSS done.
+ * @param {number} planned - XSS planned.
+ * @returns {{frac: number, over: boolean}} The fill fraction and over flag. */
+function bucketFill(actual, planned){
+  var frac = planned > 0 ? Math.max(0, Math.min(1, actual / planned)) : (actual > 0 ? 1 : 0);
+  return {frac: frac, over: actual > planned};
+}
 /** Returns the SVG for one set of stacked (concentric) bucket rings, like
  * Apple Watch Activity rings: Low is the outermost ring, High the middle,
  * Peak the innermost, all sharing one centre that shows the total XSS done.
- * The legend is separate — one shared legend per graphic, not one per
- * ring set — so this returns only the SVG.
+ * A ring over its plan renders full in the over colour. The legend is
+ * separate — one shared legend per graphic, not one per ring set — so
+ * this returns only the SVG.
  * @param {Array<{label: string, actual: number, planned: number, color: string}>} buckets - Low, High, Peak, in that order.
  * @param {number} total - The total XSS done, shown in the centre.
  * @param {number} [size=120] - The ring diameter in pixels.
@@ -1804,10 +1842,11 @@ function stackedRingsSVG(buckets, total, size){
   var s = '<svg width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + ' ' + size + '" role="img" aria-label="Buckets: ' + esc(buckets.map(function(b){ return b.label + " " + fmtXss(b.actual) + " of " + fmtXss(b.planned); }).join(", ")) + '">';
   buckets.forEach(function(b, i){
     var r = radii[i], c = 2 * Math.PI * r;
-    var frac = b.planned > 0 ? Math.max(0, Math.min(1, b.actual / b.planned)) : 0;
-    var off = c * (1 - frac);
+    var fill = bucketFill(b.actual || 0, b.planned || 0);
+    var off = c * (1 - fill.frac);
+    var ringColor = fill.over ? cssVar("--over") : b.color;
     s += '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="none" stroke="' + cssVar("--track") + '" stroke-width="' + stroke + '"/>';
-    s += '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="none" stroke="' + b.color + '" stroke-width="' + stroke + '" stroke-linecap="round" stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + off.toFixed(1) + '" transform="rotate(-90 ' + cx + ' ' + cy + ')"/>';
+    s += '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="none" stroke="' + ringColor + '" stroke-width="' + stroke + '" stroke-linecap="round" stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + off.toFixed(1) + '" transform="rotate(-90 ' + cx + ' ' + cy + ')"/>';
   });
   var fs = total >= 1000 ? 13 : 16;
   s += '<text x="' + cx + '" y="' + (cy - 1) + '" font-size="' + fs + '" font-weight="600" fill="' + cssVar("--ink") + '" text-anchor="middle" font-family="IBM Plex Mono, monospace">' + fmtXss(total) + '</text>';
@@ -1946,7 +1985,12 @@ function renderToday(){
       var p = plannedXss(DATA.calendar, vd, vd);
       tx = p.total ? p : null;
     }
-    done = td ? td.completed : sumXss(DATA.activities || [], vd, vd);
+    /* Completed comes from the rides themselves, so the day matches the
+       week and 30-day totals; the Daily Summary is only a fallback when
+       no rides loaded for the day (its completed split can be empty for
+       a past day even when the ride is in the activities). */
+    var actDoneToday = sumXss(DATA.activities || [], vd, vd);
+    done = actDoneToday.total ? actDoneToday : (td ? td.completed : actDoneToday);
     wotd = null;
   }
   var total = tx ? (tx.total || (tx.low||0)+(tx.high||0)+(tx.peak||0)) : null;
@@ -1989,7 +2033,7 @@ function renderToday(){
     var plannedType = calItem ? (calItem.workout && calItem.workout.type) || calItem.type : null;
     var plannedDur = calItem ? (calItem.workout && calItem.workout.duration) || calItem.duration : null;
     var rides = (DATA.activities || []).filter(function(a){
-      return (a.start_date || "").slice(0,10) === VIEW.date && isRide(a);
+      return actDay(a) === VIEW.date && isRide(a);
     });
     var html = "";
     if (plannedName){
@@ -2083,7 +2127,10 @@ function renderBuckets(){
       var p = plannedXss(DATA.calendar, vd, vd);
       tx = p.total ? p : null;
     }
-    done = td ? td.completed : sumXss(acts, vd, vd);
+    /* Same as the Today card: completed from the rides themselves, Daily
+       Summary only as a fallback when no rides loaded for the day. */
+    var actDone = sumXss(acts, vd, vd);
+    done = actDone.total ? actDone : (td ? td.completed : actDone);
   }
   var dayDone = done ? (done.low || 0) + (done.high || 0) + (done.peak || 0) : 0;
   var dayPlanned = tx ? (tx.total || (tx.low || 0) + (tx.high || 0) + (tx.peak || 0)) : 0;
@@ -2112,12 +2159,12 @@ function renderBuckets(){
       {label: "Low", actual: weekA.low, planned: weekP.low, color: cssVar("--low")},
       {label: "High", actual: weekA.high, planned: weekP.high, color: cssVar("--high")},
       {label: "Peak", actual: weekA.peak, planned: weekP.peak, color: cssVar("--peak")}
-    ], weekA.total, weekP.total, fmtXss(weekA.total) + " of " + fmtXss(weekP.total) + " XSS · " + weekA.count + " rides")
+    ], weekA.total, weekP.total, fmtXss(weekA.total) + " of " + fmtXss(weekP.total) + " XSS · " + rideCount(weekA.count))
     + period("", "Last 30 days", fmtRange(ds, de), "30d", ds, de, [
       {label: "Low", actual: daysA.low, planned: daysP.low, color: cssVar("--low")},
       {label: "High", actual: daysA.high, planned: daysP.high, color: cssVar("--high")},
       {label: "Peak", actual: daysA.peak, planned: daysP.peak, color: cssVar("--peak")}
-    ], daysA.total, daysP.total, fmtXss(daysA.total) + " of " + fmtXss(daysP.total) + " XSS · " + daysA.count + " rides");
+    ], daysA.total, daysP.total, fmtXss(daysA.total) + " of " + fmtXss(daysP.total) + " XSS · " + rideCount(daysA.count));
   $("weekReadLine").textContent = bucketRead(weekA, weekP, "this week");
   $("daysReadLine").textContent = bucketRead(daysA, daysP, "the last 30 days");
 }
@@ -2253,7 +2300,7 @@ function renderHeatmap(){
   $("heatMonth").textContent = today.toLocaleDateString("en-US", {month:"long", year:"numeric"});
   var byDay = {};
   (DATA.activities || []).forEach(function(a){
-    var d = (a.start_date || "").slice(0,10);
+    var d = actDay(a);
     if (!d) return;
     var x = (a.summary && a.summary.xss && a.summary.xss.total) || 0;
     byDay[d] = (byDay[d] || 0) + x;
@@ -2483,7 +2530,7 @@ function renderProgram(){
     lines.push("No Forecast AI plan active. Training follows your current targets.");
   }
   if (sig.ftp) lines.push("Threshold power is <b>" + Math.round(sig.ftp) + " W</b>" + (u.freshness ? ", and you’re feeling <b>" + esc(u.freshness) + "</b>" : "") + ".");
-  lines.push("This week you’ve done <b>" + fmtXss(weekA.total) + " XSS</b> across " + weekA.count + " rides.");
+  lines.push("This week you’ve done <b>" + fmtXss(weekA.total) + " XSS</b> across " + rideCount(weekA.count) + ".");
   var br = (DATA.breakthroughs && (DATA.breakthroughs.breakthroughs || DATA.breakthroughs)) || [];
   if (Array.isArray(br) && br.length){
     var last = br[br.length - 1];
@@ -3061,7 +3108,7 @@ function restoreSettings(){
   var wl = getWahooList();
   if (wl.length){
     $("wahooList").value = wl.map(function(r){ return r.name + " | " + (r.mins ? r.mins + " min" : "") + (r.focus ? " | " + r.focus : ""); }).join("\n");
-    $("wahooCount").textContent = wl.length + " rides saved";
+    $("wahooCount").textContent = rideCount(wl.length) + " saved";
   }
   setWahooConnStatus(getWahooToken() ? "SYSTM connected." : "");
   renderRaces();
@@ -3104,7 +3151,7 @@ $("saveWahooBtn").onclick = function(){
   var rides = parseWahooList($("wahooList").value);
   localStorage.setItem(LS.wahoo, JSON.stringify(rides));
   saveServerSettings();
-  $("wahooCount").textContent = rides.length + " rides saved";
+  $("wahooCount").textContent = rideCount(rides.length) + " saved";
   toast(rides.length ? rides.length + " Wahoo rides saved." : "No rides found — check the format: Name | 60 min | threshold");
   renderToday();
 };
@@ -3164,9 +3211,9 @@ $("refreshWahooBtn").onclick = async function(){
   var fresh = parseSystmPlan(j.data);
   var merged = mergeSystmRides(fresh);
   $("wahooList").value = merged.map(function(x){ return x.name + " | " + (x.mins ? x.mins + " min" : "") + (x.focus ? " | " + x.focus : ""); }).join("\n");
-  $("wahooCount").textContent = merged.length + " rides saved";
+  $("wahooCount").textContent = rideCount(merged.length) + " saved";
   if (fresh.length){
-    setWahooConnStatus("Refreshed: " + fresh.length + " rides from your plan (" + merged.length + " total).");
+    setWahooConnStatus("Refreshed: " + rideCount(fresh.length) + " from your plan (" + merged.length + " total).");
     toast(fresh.length + " SYSTM rides pulled in.");
   } else {
     setWahooConnStatus("No workouts in your SYSTM plan. The Excel upload has the full library.");
@@ -3212,8 +3259,8 @@ $("wahooXlsx").addEventListener("change", function(){
     }
     var merged = mergeCommunityRides(parsed.rides);
     $("wahooList").value = merged.map(function(x){ return x.name + " | " + (x.mins ? x.mins + " min" : "") + (x.focus ? " | " + x.focus : ""); }).join("\n");
-    $("wahooCount").textContent = merged.length + " rides saved";
-    setWahooXlsxStatus("Community list loaded: " + parsed.rides.length + " rides. Source: community Excel, Feb 2026.");
+    $("wahooCount").textContent = rideCount(merged.length) + " saved";
+    setWahooXlsxStatus("Community list loaded: " + rideCount(parsed.rides.length) + ". Source: community Excel, Feb 2026.");
     toast(parsed.rides.length + " community rides loaded.");
     input.value = "";
     renderToday();
