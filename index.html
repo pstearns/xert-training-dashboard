@@ -1145,6 +1145,23 @@ var xertPost = function(path, body){
 var xertDelete = function(path){
   return xertFetch(path, {method: "DELETE"});
 };
+/** Sets today's XSS targets (Low/High/Peak). Xert's endpoint takes form
+ * fields, not JSON: xlss, xhss and xpss are the Low, High and Peak XSS
+ * still wanted today, 0 or more. (A JSON body {target_xss: ...} gets 422:
+ * "Please enter a number of 0 or more for Low, High and Peak XSS".)
+ * Each daily target becomes what's completed plus the remaining XSS asked
+ * for, so 0, 0, 0 rests today.
+ * @param {number} low - Low XSS still wanted today.
+ * @param {number} high - High XSS still wanted today.
+ * @param {number} peak - Peak XSS still wanted today.
+ * @returns {Promise<Object>} The Daily Summary for today.
+ */
+function setTargets(low, high, peak){
+  var body = "xlss=" + encodeURIComponent(+low || 0)
+    + "&xhss=" + encodeURIComponent(+high || 0)
+    + "&xpss=" + encodeURIComponent(+peak || 0);
+  return xertFetch("/oauth/v2/training/targets", {method: "POST", form: true, body: body});
+};
 
 /* ---------------- Intervals.icu client ----------------
    Two modes, both read (wellness + activities) and write sick days
@@ -1177,6 +1194,17 @@ function icuCreds(){
 function icuReady(){
   var c = icuCreds();
   return icuMode === "proxy" ? !!c.id : !!(c.id && c.key);
+}
+/** Says plainly what Intervals.icu still needs on this device, or "" when
+ * it is ready. Used where a write would otherwise fail with a generic
+ * error — the rider is told what to add in Settings, not that it "failed".
+ * @returns {string} The missing piece in plain words, or "".
+ */
+function icuMissingNote(){
+  var c = icuCreds();
+  if (!c.id) return "Add your Intervals athlete ID in Settings first.";
+  if (icuMode !== "proxy" && !c.key) return "Add your Intervals.icu API key in Settings first.";
+  return "";
 }
 /** Detects whether a same-origin Intervals.icu proxy (Cloudflare Worker) is available, by probing /api/intervals/__ping. On success the app uses proxy mode and the key never enters the browser; otherwise it stays in direct mode. The probe is short so a slow origin never holds up startup.
  * @returns {Promise<boolean>} True when the proxy answered.
@@ -2619,13 +2647,14 @@ async function runOptimizer(){
     var body = {type:"event", target_date:r.date, event_type:r.type, terrain:r.terrain, duration:r.duration, specificity:"Mixed"};
     try {
       var prev = await xertPost("/oauth/v2/plan/create/preview", body);
-      rows.push({race:r, preview:prev, variant:null});
+      rows.push({race:r, preview:prev, variant:null, variantSpec:null});
       var rating = (prev && (prev.rating || prev.assessment && prev.assessment.rating)) || "";
       if (rating && rating !== "fine"){
         /* Try one easier lever: Polar specificity often makes the plan achievable. */
         try {
           var alt = await xertPost("/oauth/v2/plan/create/preview", Object.assign({}, body, {specificity:"Polar"}));
           rows[rows.length-1].variant = alt;
+          rows[rows.length-1].variantSpec = "Polar";
         } catch(e2){ /* keep the first preview */ }
       }
     } catch(e){
@@ -2635,7 +2664,18 @@ async function runOptimizer(){
         btn.disabled = false;
         return;
       }
-      rows.push({race:r, preview:null, error:e.message, variant:null});
+      /* Xert refused the preview (422: taper / no_plan / not_achievable).
+         The response body carries `details` — the tips and the plan's fields
+         as far as Xert got — so keep it instead of dropping it. And try the
+         Polar lever here too: a refused preview never got the attempt above. */
+      var row = {race:r, preview:null, error:e.message, errorCode:e.code || "", details:(e.body && e.body.details) || null, variant:null, variantSpec:null, variantError:null};
+      if (e.status === 422){
+        try {
+          row.variant = await xertPost("/oauth/v2/plan/create/preview", Object.assign({}, body, {specificity:"Polar"}));
+          row.variantSpec = "Polar";
+        } catch(e2){ row.variantError = e2.message; }
+      }
+      rows.push(row);
     }
   }
   optimizerResult = rows;
@@ -2648,12 +2688,39 @@ async function runOptimizer(){
  */
 function previewSummary(p){
   if (!p) return {rating:"—", weekly:"—", hours:"—", note:""};
-  var rating = p.rating || (p.assessment && p.assessment.rating) || (p.result && p.result.rating) || "—";
+  var oc = p.outcome;
+  var oRating = (oc && typeof oc === "object") ? (oc.rating || oc.code || "") : (typeof oc === "string" ? oc : "");
+  var rating = p.rating || oRating || (p.assessment && p.assessment.rating) || (p.result && p.result.rating) || "—";
   var weekly = p.weekly_xss || p.weeklyXss || (p.plan && p.plan.weekly_xss) || (p.assessment && p.assessment.weekly_xss);
   var hours = p.weekly_hours || p.weeklyHours || (p.plan && p.plan.weekly_hours) || (p.assessment && p.assessment.weekly_hours);
-  var note = p.message || p.assessment_text || (p.assessment && p.assessment.text) || "";
+  var note = p.message || p.summary || p.assessment_text || (p.assessment && p.assessment.text) || (oc && typeof oc === "object" && oc.message) || "";
   if (p.before_start) note += (note ? " " : "") + "Before the plan starts you follow the Pre-Plan Maintenance Program.";
   return {rating: String(rating), weekly: weekly != null ? fmtXss(weekly) + " XSS / wk" : "—", hours: hours != null ? (+hours).toFixed(1) + " h / wk" : "—", note: note};
+}
+/** Pulls the plain-words reason and the achievable levers out of a preview
+ * Xert refused (422: taper / no_plan / not_achievable). The 422 body
+ * carries `details` with the tips and the plan's fields as far as Xert got
+ * (for a Goal, its assessment of what is achievable by the date).
+ * @param {Object} row - An optimizer row {error, errorCode, details}.
+ * @returns {{why: string, tips: Array<string>}} The reason and the levers.
+ */
+function notAchievableInfo(row){
+  var d = row.details || {};
+  var tips = [];
+  if (Array.isArray(d.tips)) tips = d.tips.filter(function(t){ return typeof t === "string" && t; });
+  else if (typeof d.tips === "string" && d.tips) tips = [d.tips];
+  if (Array.isArray(d.tip)) tips = tips.concat(d.tip.filter(function(t){ return typeof t === "string" && t; }));
+  if (typeof d.message === "string" && d.message) tips.push(d.message);
+  var a = d.assessment || null;
+  var why = row.error || "";
+  if (a){
+    if (a.text) why = a.text;
+    else if (a.message) why = a.message;
+    if (a.fine_up_to != null) tips.push("Xert rates up to " + a.fine_up_to + " W more focus power as achievable by this date.");
+  }
+  var codeWords = {taper: "even the longest taper doesn’t make the target loads reachable", no_plan: "no plan reaches the target", not_achievable: "the target can’t be reached in the time left"};
+  if (row.errorCode && codeWords[row.errorCode] && !why) why = codeWords[row.errorCode] + ".";
+  return {why: why, tips: tips};
 }
 /** Renders the optimizer comparison table and the recommendation (the most achievable program that best improves everything). Enables "Use the recommended program" only when a program scored above zero.
  * @param {Array} rows - One entry per race: {race, preview, variant, error}.
@@ -2665,30 +2732,46 @@ function renderOptimizer(rows){
   rows.forEach(function(row){
     var s = previewSummary(row.preview);
     var vs = row.variant ? previewSummary(row.variant) : null;
-    var badge = s.rating === "fine" ? "good" : (s.rating === "—" ? "" : "warn");
+    var notOk = row.error && (row.errorCode === "not_achievable" || row.errorCode === "taper" || row.errorCode === "no_plan");
+    var ratingLabel = notOk ? "Not achievable" : s.rating;
+    var badge = s.rating === "fine" ? "good" : (ratingLabel === "—" ? "" : "warn");
+    var say = "";
+    if (notOk){
+      var info = notAchievableInfo(row);
+      say = esc(info.why || "Not enough time to reach the target loads by this date.");
+      if (info.tips.length) say += '<br><span class="small">What to change: ' + esc(info.tips.join(" ")) + '</span>';
+    } else if (row.error){
+      say = esc(row.error);
+    } else {
+      say = esc(s.note || "—");
+    }
+    if (row.variantError) say += '<br><span class="small">The Polar plan wasn&rsquo;t achievable either.</span>';
     html += '<tr><td><b>' + esc(row.race.name) + '</b><br><span class="small">' + esc(row.race.date) + ' · ' + esc(row.race.type) + '</span></td>'
-      + '<td><span class="badge ' + badge + '">' + esc(s.rating) + '</span></td>'
+      + '<td><span class="badge ' + badge + '">' + esc(ratingLabel) + '</span></td>'
       + '<td class="mono">' + esc(s.weekly) + '</td><td class="mono">' + esc(s.hours) + '</td>'
-      + '<td>' + (row.error ? esc(row.error) : esc(s.note || "—"))
+      + '<td>' + say
       + (vs ? '<br><span class="small">With Polar specificity: <span class="badge ' + (vs.rating === "fine" ? "good" : "warn") + '">' + esc(vs.rating) + '</span> ' + esc(vs.weekly) + ', ' + esc(vs.hours) + '</span>' : '')
       + '</td></tr>';
     var score = (s.rating === "fine" ? 2 : (s.rating === "—" ? 0 : 1));
-    if (vs && vs.rating === "fine") score = 2;
-    if (!best || score > best.score) best = {race: row.race, score: score, preview: row.preview, variant: row.variant};
+    var useVariant = false;
+    if (vs && vs.rating === "fine"){ score = 2; useVariant = true; }
+    if (!best || score > best.score) best = {race: row.race, score: score, preview: row.preview, variant: row.variant, useVariant: useVariant};
   });
   html += '</tbody></table>';
   if (best && best.score > 0){
     var fine = best.score === 2;
     html += '<div class="notice ' + (fine ? "good" : "warn") + '" style="margin-top:12px"><b>Recommendation: ' + esc(best.race.name) + '.</b> '
       + (fine
-        ? 'It&rsquo;s achievable as previewed, and it builds all-round fitness — the Mixed plan works your threshold, endurance and top end together, which is what you want with your races ahead. The others are still worth doing; this is the program that best gets you there.'
+        ? (best.useVariant
+          ? 'The Mixed plan isn&rsquo;t achievable by the race date, but the Polar plan is — easier weeks, same race. Nothing has been created; use the button below only if you want this program, and it will ask you to confirm first.'
+          : 'It&rsquo;s achievable as previewed, and it builds all-round fitness — the Mixed plan works your threshold, endurance and top end together, which is what you want with your races ahead. The others are still worth doing; this is the program that best gets you there.')
         : 'It&rsquo;s the closest to achievable of your races, but Xert flags it — see the rating above. The Polar variant is the easier lever to pull. Nothing has been created; use the button below only if you want this program, and it will ask you to confirm first.')
       + '</div>';
     $("applyPlanBtn").disabled = false;
     $("applyPlanBtn").onclick = function(){ applyPlan(best); };
     $("optimizerNote").textContent = "“Use recommended program” creates that plan in Xert. It replaces your current plan. You confirm first.";
   } else {
-    $("optimizerNote").textContent = "None achievable. The target dates are too soon — try again after your fitness builds, or pick a longer build-up.";
+    $("optimizerNote").textContent = "None achievable by its race date. See what Xert says for each race above — the tips are the levers to pull.";
   }
   box.innerHTML = html;
 }
@@ -2696,9 +2779,13 @@ function renderOptimizer(rows){
  * @param {Object} best - The recommended program {race, score, preview, variant}.
  */
 function applyPlan(best){
-  var body = {type:"event", target_date:best.race.date, event_type:best.race.type, terrain:best.race.terrain, duration:best.race.duration, specificity:"Mixed"};
+  /* The recommendation may come from the Polar variant (the Mixed plan was
+     not achievable) — create with that specificity, or the create would fail
+     the same way the preview did. */
+  var spec = best.useVariant ? "Polar" : "Mixed";
+  var body = {type:"event", target_date:best.race.date, event_type:best.race.type, terrain:best.race.terrain, duration:best.race.duration, specificity:spec};
   showConfirm("Create this program in Xert?",
-    '<p>This creates a Forecast AI <b>Event</b> plan for <b>' + esc(best.race.name) + '</b> (target ' + esc(best.race.date) + ', ' + esc(best.race.type) + ', ' + esc(best.race.terrain) + ', about ' + best.race.duration + ' minutes).</p>'
+    '<p>This creates a Forecast AI <b>Event</b> plan for <b>' + esc(best.race.name) + '</b> (target ' + esc(best.race.date) + ', ' + esc(best.race.type) + ', ' + esc(best.race.terrain) + ', about ' + best.race.duration + ' minutes' + (best.useVariant ? ', Polar — the easier plan Xert rated achievable' : '') + ').</p>'
     + '<p><b>This replaces your current Xert plan.</b> Your past activities and signature are not affected — only the plan going forward.</p>'
     + '<p>Nothing else changes. You can delete or change the plan later from Xert&rsquo;s Program page.</p>',
     "Yes, create this program",
@@ -2804,6 +2891,8 @@ async function writeSickWellness(date){
  * @returns {Promise<string>} A short summary of what was written.
  */
 async function writeSickRangeToIcu(dates){
+  var missing = icuMissingNote();
+  if (missing) throw new Error(missing);
   var id = icuCreds().id;
   var existing = {};
   try {
@@ -2812,17 +2901,27 @@ async function writeSickRangeToIcu(dates){
       if (e.start_date_local) existing[String(e.start_date_local).slice(0, 10)] = true;
     });
   } catch(e){ /* listing failed — create anyway; a duplicate is harmless */ }
-  var written = 0, failed = [];
+  var written = 0, failed = [], firstErr = "", noteFailed = 0;
   for (var i = 0; i < dates.length; i++){
+    var dayErr = "";
     try {
       if (!existing[dates[i]]) await icuRequest("/athlete/" + encodeURIComponent(id) + "/events", "POST", {start_date_local: dates[i], name: "Sick", category: "SICK"});
-      await writeSickWellness(dates[i]);
+    } catch(e){ dayErr = e.message || String(e); }
+    if (!dayErr){
+      /* The SICK event is the record — it counts even when the wellness
+         comment fails; that failure is reported on its own. */
       written++;
-    } catch(e){ failed.push(dates[i]); }
+      try { await writeSickWellness(dates[i]); }
+      catch(e){ noteFailed++; if (!firstErr) firstErr = e.message || String(e); }
+    } else {
+      failed.push(dates[i]);
+      if (!firstErr) firstErr = dayErr;
+    }
   }
-  if (!written) return "Couldn’t write any sick days to Intervals.icu.";
+  if (!written) return "Couldn’t write any sick days to Intervals.icu." + (firstErr ? " " + firstErr : "");
   var sum = "Wrote " + written + (written === 1 ? " sick day" : " sick days") + " to Intervals.icu.";
   if (failed.length) sum += " " + failed.length + " failed (" + failed.join(", ") + ").";
+  if (noteFailed) sum += " The “Sick” note didn’t save on " + noteFailed + (noteFailed === 1 ? " day." : " days.");
   return sum;
 }
 /** Removes one sick day from Intervals.icu: deletes the day's SICK event
@@ -2863,9 +2962,10 @@ async function clearSickFromIcu(date){
 function sickFlow(){
   var today = isoDay(new Date());
   if (!isSickToday()){
-    var icuLine = icuReady()
-      ? '<p>Writes a SICK day into Intervals.icu for each day from the date below through today.</p>'
-      : '<p class="small">Intervals.icu isn’t connected, so nothing is written there — add it in Settings to record sick days there.</p>';
+    var missing = icuMissingNote();
+    var icuLine = missing
+      ? '<p class="small">' + esc(missing) + ' Nothing is written to Intervals.icu until then.</p>'
+      : '<p>Writes a SICK day into Intervals.icu for each day from the date below through today.</p>';
     showConfirm("Mark sick?",
       '<label for="sickFrom">Sick from</label><input type="date" id="sickFrom" value="' + today + '" max="' + today + '">'
       + icuLine
@@ -2881,13 +2981,19 @@ function sickFlow(){
           try { notes.push(await writeSickRangeToIcu(dates)); }
           catch(e){ notes.push("Couldn’t write to Intervals.icu: " + e.message); }
         } else {
-          notes.push("Intervals.icu isn’t connected — nothing written there.");
+          notes.push(icuMissingNote() || "Intervals.icu isn’t connected — nothing written there.");
         }
+        /* Rest today in Xert: targets to 0, day unavailable. The two steps
+           are independent — each reports its own result, so one failure
+           never hides the other. */
+        var restOk = true;
         try {
-          await xertPost("/oauth/v2/training/targets", {target_xss: {low: 0, high: 0, peak: 0}});
+          await setTargets(0, 0, 0);
+        } catch(e){ restOk = false; notes.push("Couldn’t set today’s Xert targets to 0: " + e.message); }
+        try {
           await xertFetch("/oauth/v2/calendar/availability", {method: "POST", form: true, body: "date=" + today + "&available=false"});
-          notes.push("Today is rest in Xert.");
-        } catch(e){ notes.push("Couldn’t rest today in Xert: " + e.message); }
+        } catch(e){ restOk = false; notes.push("Couldn’t mark today unavailable in Xert: " + e.message); }
+        if (restOk) notes.push("Today is rest in Xert.");
         toast(notes.join(" "), 7000);
         await loadAll(); renderAll();
       });
@@ -2924,9 +3030,9 @@ function overrideTargetsFlow(){
     + '<p class="small" style="margin-top:8px">This overrides only today. Tomorrow goes back to the plan. You can reset it any time.</p>',
     "Yes, change today’s targets",
     async function(){
-      var body = {target_xss: {low: +$("otLow").value || 0, high: +$("otHigh").value || 0, peak: +$("otPeak").value || 0}};
+      var low = +$("otLow").value || 0, high = +$("otHigh").value || 0, peak = +$("otPeak").value || 0;
       try {
-        await xertPost("/oauth/v2/training/targets", body);
+        await setTargets(low, high, peak);
         toast("Today’s targets updated.");
         await loadAll(); renderAll();
       } catch(e){ toast("Couldn’t change the targets: " + e.message, 6000); }
