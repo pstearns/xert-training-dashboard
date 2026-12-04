@@ -2691,6 +2691,27 @@ async function loadFrontierLine(races, hours){
   var joined = bits.length === 1 ? bits[0] : bits.slice(0, -1).join(", ") + " and " + bits[bits.length - 1];
   el.textContent = "Xert says a power gain of about " + joined + " is achievable at " + hours + (hours === 1 ? " hour" : " hours") + " a week.";
 }
+/** Maps a race to the event type Xert's Event preview accepts.
+ * Xert caps MTB-XC at 360 minutes, so a cross-country race longer than
+ * that is a marathon format — preview it as MTB-XCM (same terrain, same
+ * duration). Preview-only: the race's stored type never changes.
+ * @param {Object} race - A race {type, duration}.
+ * @returns {string} The event type to send to Xert.
+ */
+function previewEventType(race){
+  if (race.type === "MTB-XC" && +race.duration > 360) return "MTB-XCM";
+  return race.type;
+}
+/** True when an Xert error is about a duration the event type won't take.
+ * Xert puts the reason in the message ("duration must be from 10 to 360
+ * minutes…") and sometimes only in the response body, so check both.
+ * @param {Error} e - The error thrown by xertPost.
+ * @returns {boolean} True when the error mentions duration.
+ */
+function isDurationError(e){
+  var text = (e.message || "") + " " + JSON.stringify(e.body || "");
+  return /duration/i.test(text);
+}
 /** Previews a program for each of the rider's races with Xert's Forecast AI (plan/create/preview) and renders the comparison. When a preview isn't rated "fine" it tries one easier lever (Polar specificity) as an alternative. Nothing is created — preview only.
  * @returns {Promise<void>}
  */
@@ -2713,8 +2734,9 @@ async function runOptimizer(){
     var r = races[i];
     /* Event preview. plan/create takes no hours parameter — the preview
        uses the rider's Xert availability. The weekly-hours lever drives
-       the frontier line above, not this call. */
-    var body = {type:"event", target_date:r.date, event_type:r.type, terrain:r.terrain, duration:r.duration, specificity:"Mixed"};
+       the frontier line above, not this call. Long MTB-XC races preview
+       as MTB-XCM (Xert caps cross-country at 360 minutes). */
+    var body = {type:"event", target_date:r.date, event_type:previewEventType(r), terrain:r.terrain, duration:r.duration, specificity:"Mixed"};
     try {
       var prev = await xertPost("/oauth/v2/plan/create/preview", body);
       rows.push({race:r, preview:prev, variant:null, variantSpec:null});
@@ -2734,6 +2756,25 @@ async function runOptimizer(){
         btn.disabled = false;
         return;
       }
+      /* A 422 about duration on an MTB-XC preview: Xert caps cross-country
+         at 360 minutes. Retry once as the marathon variant (MTB-XCM). */
+      var triedMarathon = false;
+      if (e.status === 422 && isDurationError(e) && body.event_type === "MTB-XC"){
+        triedMarathon = true;
+        try {
+          var retry = await xertPost("/oauth/v2/plan/create/preview", Object.assign({}, body, {event_type:"MTB-XCM"}));
+          rows.push({race:r, preview:retry, variant:null, variantSpec:null});
+          var rRating = (retry && (retry.rating || retry.assessment && retry.assessment.rating)) || "";
+          if (rRating && rRating !== "fine"){
+            try {
+              var rAlt = await xertPost("/oauth/v2/plan/create/preview", Object.assign({}, body, {event_type:"MTB-XCM", specificity:"Polar"}));
+              rows[rows.length-1].variant = rAlt;
+              rows[rows.length-1].variantSpec = "Polar";
+            } catch(e3){ /* keep the retry preview */ }
+          }
+          continue;
+        } catch(e2){ e = e2; /* fall through to the error row below */ }
+      }
       /* Xert refused the preview (422: taper / no_plan / not_achievable).
          The response body carries `details` — the tips and the plan's fields
          as far as Xert got — so keep it instead of dropping it. And try the
@@ -2741,7 +2782,7 @@ async function runOptimizer(){
       var row = {race:r, preview:null, error:e.message, errorCode:e.code || "", details:(e.body && e.body.details) || null, variant:null, variantSpec:null, variantError:null};
       if (e.status === 422){
         try {
-          row.variant = await xertPost("/oauth/v2/plan/create/preview", Object.assign({}, body, {specificity:"Polar"}));
+          row.variant = await xertPost("/oauth/v2/plan/create/preview", Object.assign({}, body, {specificity:"Polar", event_type: triedMarathon ? "MTB-XCM" : body.event_type}));
           row.variantSpec = "Polar";
         } catch(e2){ row.variantError = e2.message; }
       }
@@ -2853,7 +2894,9 @@ function applyPlan(best){
      not achievable) — create with that specificity, or the create would fail
      the same way the preview did. */
   var spec = best.useVariant ? "Polar" : "Mixed";
-  var body = {type:"event", target_date:best.race.date, event_type:best.race.type, terrain:best.race.terrain, duration:best.race.duration, specificity:spec};
+  /* Create with the same mapped event type the preview used — a long
+     MTB-XC race creates as MTB-XCM, or the create 422s the same way. */
+  var body = {type:"event", target_date:best.race.date, event_type:previewEventType(best.race), terrain:best.race.terrain, duration:best.race.duration, specificity:spec};
   showConfirm("Create this program in Xert?",
     '<p>This creates a Forecast AI <b>Event</b> plan for <b>' + esc(best.race.name) + '</b> (target ' + esc(best.race.date) + ', ' + esc(best.race.type) + ', ' + esc(best.race.terrain) + ', about ' + best.race.duration + ' minutes' + (best.useVariant ? ', Polar — the easier plan Xert rated achievable' : '') + ').</p>'
     + '<p><b>This replaces your current Xert plan.</b> Your past activities and signature are not affected — only the plan going forward.</p>'
