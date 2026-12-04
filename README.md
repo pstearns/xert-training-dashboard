@@ -199,6 +199,11 @@ What is synced: races, the Wahoo ride list, the list of Wahoo rides marked
 done, the Intervals.icu athlete ID and API key, the Wahoo SYSTM token, and
 the theme. What is **never** synced: Xert OAuth tokens.
 
+Settings shows a short sync status line, so a failed sync is visible
+instead of silent. Sync only works on the Access-protected custom domain
+(the function keys settings to the Access-authenticated rider); opening
+the dashboard at the public `pages.dev` URL saves on that device only.
+
 To enable the synced mode on a Cloudflare deployment, create a KV
 namespace and bind it to the Pages project (both the dashboard binding and
 `wrangler.toml`):

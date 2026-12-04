@@ -396,6 +396,7 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:18px 0}
     <section class="card">
       <h2>Settings</h2>
       <p class="lede" id="settingsLede">Intervals.icu and your Wahoo ride list live only in this browser. Nothing here is sent anywhere except to Xert and Intervals.icu when you load data.</p>
+      <p class="small" id="syncStatus" style="margin-top:8px"></p>
       <div class="fieldrow">
         <div>
           <label for="icuId">Athlete ID</label>
@@ -1345,8 +1346,10 @@ function setWahooDone(name, done){
 function getWahooToken(){
   try { return localStorage.getItem(LS.wahooToken) || ""; } catch(e){ return ""; }
 }
-/** Saves the SYSTM token to localStorage. The token is never sent to the
- * settings store (KV) — it stays in this browser only.
+/** Saves the SYSTM token to localStorage. It is also synced to the server
+ * settings copy (collectSettings includes it), so it follows the rider
+ * across devices like the rest of Settings. The Xert tokens are the ones
+ * that stay in this browser only.
  * @param {string} token - The SYSTM token. */
 function setWahooToken(token){
   try { localStorage.setItem(LS.wahooToken, token || ""); } catch(e){}
@@ -3448,14 +3451,20 @@ function applyTheme(theme){
   try { localStorage.setItem(LS.theme, theme); } catch(e){}
   var b = $("themeBtn");
   if (b) b.textContent = theme === "dark" ? "Light mode" : "Dark mode";
-  /* The theme choice is also synced to the server copy when available. */
-  if (typeof saveServerSettings === "function") saveServerSettings();
+  /* No server save here on purpose: applyTheme also runs at startup and
+     when server settings are applied, and saving there would upload this
+     device's settings before the server copy is read. The explicit toggle
+     (toggleTheme) saves. */
   if (typeof DATA !== "undefined" && DATA.user) renderAll();
 }
 /** Switches between light and dark.
  */
 function toggleTheme(){
   applyTheme(currentTheme() === "dark" ? "light" : "dark");
+  /* The theme choice is synced to the server copy. It is saved here — on
+     the explicit toggle — and not inside applyTheme, so loading the page
+     never uploads this device's settings before the server copy is read. */
+  saveServerSettings();
 }
 
 /* ---------------- Settings sync (localStorage + Cloudflare KV) ----------------
@@ -3492,61 +3501,136 @@ function collectSettings(){
 }
 /** Applies a settings object (from the server) to localStorage, field by
  * field. Only fields present in the object are overwritten, so an older or
- * partial server copy never wipes a local value it does not carry.
+ * partial server copy never wipes a local value it does not carry. A
+ * server value that is empty (an empty string, or an empty list while
+ * this device has entries) never overwrites a local value either — an
+ * empty server copy must not wipe a device that has settings.
  * @param {Object} s - The settings object from the server. */
 function applySettings(s){
   if (!s || typeof s !== "object") return;
-  if (Array.isArray(s.races)) localStorage.setItem(LS.races, JSON.stringify(s.races));
-  if (Array.isArray(s.wahoo)) localStorage.setItem(LS.wahoo, JSON.stringify(s.wahoo));
-  if (Array.isArray(s.wahooDone)) localStorage.setItem(LS.wahooDone, JSON.stringify(s.wahooDone));
-  if (typeof s.icuId === "string") localStorage.setItem(LS.icuId, s.icuId);
-  if (typeof s.icuKey === "string") localStorage.setItem(LS.icuKey, s.icuKey);
-  if (typeof s.wahooToken === "string") localStorage.setItem(LS.wahooToken, s.wahooToken);
-  if (Array.isArray(s.sickDays)) localStorage.setItem(LS.sick, JSON.stringify(s.sickDays));
-  if (Array.isArray(s.tpHistory)) localStorage.setItem(LS.tpHistory, JSON.stringify(s.tpHistory));
+  if (Array.isArray(s.races) && (s.races.length || !getRaces().length)) localStorage.setItem(LS.races, JSON.stringify(s.races));
+  if (Array.isArray(s.wahoo) && (s.wahoo.length || !getWahooList().length)) localStorage.setItem(LS.wahoo, JSON.stringify(s.wahoo));
+  if (Array.isArray(s.wahooDone) && (s.wahooDone.length || !getWahooDone().length)) localStorage.setItem(LS.wahooDone, JSON.stringify(s.wahooDone));
+  if (typeof s.icuId === "string" && s.icuId.trim()) localStorage.setItem(LS.icuId, s.icuId);
+  if (typeof s.icuKey === "string" && s.icuKey.trim()) localStorage.setItem(LS.icuKey, s.icuKey);
+  if (typeof s.wahooToken === "string" && s.wahooToken.trim()) localStorage.setItem(LS.wahooToken, s.wahooToken);
+  if (Array.isArray(s.sickDays) && (s.sickDays.length || !getSickDays().length)) localStorage.setItem(LS.sick, JSON.stringify(s.sickDays));
+  if (Array.isArray(s.tpHistory) && (s.tpHistory.length || !getTpHistory().length)) localStorage.setItem(LS.tpHistory, JSON.stringify(s.tpHistory));
   if (s.theme === "light" || s.theme === "dark") applyTheme(s.theme);
+}
+/** Whether a settings object holds anything worth syncing (a non-empty
+ * list, or a non-empty id/key/token). The theme alone does not count —
+ * a fresh device also has a theme.
+ * @param {Object} s - A settings object (from the server or localStorage).
+ * @returns {boolean} True when it holds real settings. */
+function hasMeaningfulSettings(s){
+  if (!s || typeof s !== "object") return false;
+  function nonEmptyList(a){ return Array.isArray(a) && a.length > 0; }
+  function nonEmptyString(v){ return typeof v === "string" && v.trim().length > 0; }
+  return nonEmptyList(s.races) || nonEmptyList(s.wahoo) || nonEmptyList(s.wahooDone)
+    || nonEmptyString(s.icuId) || nonEmptyString(s.icuKey) || nonEmptyString(s.wahooToken)
+    || nonEmptyList(s.sickDays) || nonEmptyList(s.tpHistory);
+}
+/** Whether this device's localStorage holds anything worth syncing.
+ * @returns {boolean} True when the local copy has real settings. */
+function hasLocalSettings(){
+  return hasMeaningfulSettings(collectSettings());
+}
+/** Shows the settings-sync state in Settings, in plain words. A failed
+ * sync is shown, never swallowed — the rider should be able to tell at a
+ * glance whether Settings follow them across devices.
+ * @param {string} msg - The short status line ("" clears it). */
+function setSyncStatus(msg){
+  var el = $("syncStatus");
+  if (el) el.textContent = msg || "";
 }
 /** Fetches the stored settings from the server (GET /api/settings) and
  * applies them. Non-fatal: any failure (no endpoint, no binding, network
- * error) is swallowed and the app continues on localStorage. When the
- * server has no settings yet, the local copy is uploaded so it becomes
- * the seed for the next device.
- * @returns {Promise<boolean>} Whether server settings were applied. */
+ * error) leaves the app on localStorage, and the failure is shown in
+ * Settings instead of failing silently. When the server has no settings
+ * yet, this device's copy is uploaded so it becomes the seed for the
+ * next device — but only when this device actually has settings. When
+ * the server copy is empty and this device has settings, this device's
+ * copy is uploaded to repair the server copy instead of wiping this
+ * device with the empty one.
+ * @returns {Promise<boolean>} Whether server settings were applied or seeded. */
 async function fetchServerSettings(){
   var r = null;
   try {
     r = await fetch("/api/settings", {method: "GET", headers: {"Accept": "application/json"}});
-  } catch(e){ return false; }
-  if (!r || !r.ok) return false;
+  } catch(e){
+    setSyncStatus("Sync unavailable — settings save on this device only.");
+    return false;
+  }
+  if (!r || !r.ok){
+    if (r && r.status === 401) setSyncStatus("Sync needs the dashboard at myxert.logixforgeai.com.");
+    else if (r && r.status === 503) setSyncStatus("Sync unavailable — the settings store is not set up on this deployment.");
+    else setSyncStatus("Sync unavailable — settings save on this device only.");
+    return false;
+  }
   var j = null;
-  try { j = await r.json(); } catch(e){ return false; }
-  if (!j) return false;
+  try { j = await r.json(); } catch(e){
+    setSyncStatus("Sync unavailable — settings save on this device only.");
+    return false;
+  }
+  if (!j){
+    setSyncStatus("Sync unavailable — settings save on this device only.");
+    return false;
+  }
   settingsStoreAvailable = true;
   if (j.settings && typeof j.settings === "object"){
+    if (!hasMeaningfulSettings(j.settings) && hasLocalSettings()){
+      /* Server copy is empty but this device has settings — repair the
+         server copy instead of wiping this device with the empty one. */
+      var repaired = await saveServerSettings();
+      setSyncStatus(repaired ? "Settings synced across devices." : "Sync unavailable — settings save on this device only.");
+      return repaired;
+    }
     applySettings(j.settings);
+    setSyncStatus("Settings synced across devices.");
     return true;
   }
-  /* No settings stored yet — seed the server with the local copy so the
-     next device picks it up. A failed seed is non-fatal. */
-  if (j.settings === null) saveServerSettings();
+  /* No settings stored yet — seed the server with this device's copy so
+     the next device picks it up, but only when this device has something
+     to share. An empty seed would just create an empty server copy. */
+  if (j.settings === null){
+    if (hasLocalSettings()){
+      var seeded = await saveServerSettings();
+      setSyncStatus(seeded ? "Settings synced across devices." : "Sync unavailable — settings save on this device only.");
+      return seeded;
+    }
+    setSyncStatus("Settings sync is on.");
+    return false;
+  }
+  setSyncStatus("Sync unavailable — settings save on this device only.");
   return false;
 }
 /** Saves the current settings to the server (PUT /api/settings), in
- * addition to localStorage. Non-fatal: any failure is swallowed. The
- * localStorage copy is always the source of truth and is never blocked by
- * a failed save.
- * @returns {Promise<void>} */
+ * addition to localStorage. Non-fatal: the localStorage copy is always
+ * the source of truth and is never blocked by a failed save. A failed
+ * save is shown in Settings instead of failing silently.
+ * @returns {Promise<boolean>} Whether the save reached the server. */
 async function saveServerSettings(){
   var body = null;
-  try { body = JSON.stringify(collectSettings()); } catch(e){ return; }
+  try { body = JSON.stringify(collectSettings()); } catch(e){ return false; }
   try {
     var r = await fetch("/api/settings", {
       method: "PUT",
       headers: {"Content-Type": "application/json", "Accept": "application/json"},
       body: body
     });
-    if (r && r.ok) settingsStoreAvailable = true;
-  } catch(e){ /* non-fatal: localStorage still has the settings */ }
+    if (r && r.ok){
+      settingsStoreAvailable = true;
+      setSyncStatus("Settings synced across devices.");
+      return true;
+    }
+    if (r && r.status === 401) setSyncStatus("Sync needs the dashboard at myxert.logixforgeai.com.");
+    else setSyncStatus("Settings did not sync — saving on this device only.");
+    return false;
+  } catch(e){
+    setSyncStatus("Settings did not sync — saving on this device only.");
+    return false;
+  }
 }
 /* ---------------- Views (Dashboard / Settings) ----------------
    Two views, switched by URL hash so they are bookmarkable and the back
