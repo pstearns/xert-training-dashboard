@@ -254,6 +254,7 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:18px 0}
 
   <nav class="mainnav" aria-label="Main">
     <a href="#dashboard" id="navDashboard" class="active">Dashboard</a>
+    <a href="#analysis" id="navAnalysis">Analysis</a>
     <a href="#settings" id="navSettings">Settings</a>
   </nav>
 
@@ -405,6 +406,42 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:18px 0}
   </main>
   </div>
 
+  <!-- Analysis view: in-depth riding analysis, kept off the main dashboard -->
+  <div id="view-analysis" class="hidden">
+  <section id="analysisEmpty" class="card">
+    <h2>Riding analysis</h2>
+    <p class="lede">Connect Xert to see your analysis.</p>
+  </section>
+  <main id="analysis" class="hidden">
+    <p class="small" id="analysisAsOf" style="margin-top:0"></p>
+    <section class="card">
+      <h2>Best power</h2>
+      <p class="lede">Modeled from your Xert signature. Not measured bests from individual rides.</p>
+      <div id="bestPowerBody"></div>
+    </section>
+    <section class="card" style="margin-top:16px">
+      <h2>Observed best efforts</h2>
+      <p class="lede">The best single effort in each ride, as Intervals.icu's power model found it.</p>
+      <div id="bestEffortsBody"></div>
+    </section>
+    <div class="grid two" style="margin-top:16px">
+      <section class="card">
+        <h2>Riding totals</h2>
+        <div id="rideTotalsBody"></div>
+      </section>
+      <section class="card">
+        <h2>Record rides</h2>
+        <div id="recordRidesBody"></div>
+      </section>
+    </div>
+    <section class="card" style="margin-top:16px">
+      <h2>Path to peak</h2>
+      <p class="lede">Where you stand against your 2024 peak, and what the plan projects.</p>
+      <div id="pathPeakBody"></div>
+    </section>
+  </main>
+  </div>
+
   <!-- Settings view -->
   <div id="view-settings" class="hidden">
     <section class="card">
@@ -435,7 +472,7 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:18px 0}
         </div>
         <div>
           <h3 style="margin-top:0">Connect Wahoo (SYSTM)</h3>
-          <p class="small">Pull your SYSTM library so the dashboard can match each day&rsquo;s ride. Your login and token stay in this browser.</p>
+          <p class="small">Pull your SYSTM library so the dashboard can match each day&rsquo;s ride. Your login is saved here, like the Intervals.icu key.</p>
           <label for="wahooEmail">SYSTM email</label>
           <input type="text" id="wahooEmail" placeholder="you@example.com" autocomplete="off">
           <label for="wahooPass">SYSTM password</label>
@@ -558,6 +595,9 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:18px 0}
    Intervals.icu, and a sick-day button that marks the day sick — with your
    confirmation it writes a SICK day into Intervals.icu (and rests today
    in Xert), so sick days live in your platforms, not in the dashboard.
+   A second page, Analysis, holds the in-depth riding analysis: best power
+   modeled from the signature, observed best efforts, riding totals,
+   record rides, and the path to the 2024 peak.
    A date picker above the buckets lets you view any of the last 90 days:
    the day, its week and the 30 days leading up to it. The month bucket is
    a rolling 30 days, not a calendar month — a calendar month resets on
@@ -637,6 +677,8 @@ var LS = {
   wahoo: "xert.wahoo_list",
   wahooDone: "xert.wahoo_done",
   wahooToken: "xert.wahoo_token",
+  wahooEmail: "xert.wahoo_email",
+  wahooPass: "xert.wahoo_pass",
   races: "xert.races",
   theme: "xert.theme",
   sick: "xert.sick_days",
@@ -1474,9 +1516,10 @@ function setWahooDone(name, done){
    The official Wahoo Cloud API does NOT expose the SYSTM workout library,
    so the library is pulled through SYSTM's own (undocumented) GraphQL API
    via the same-origin Worker proxy (/api/wahoo/*), using the
-   suffersync queries as the reference. The SYSTM token lives only in this
-   browser (localStorage), like the Xert tokens. The manual paste box stays
-   as a fallback for rides the API does not return. */
+   suffersync queries as the reference. The SYSTM login and token live
+   in localStorage, and are also synced to the server settings copy (see
+   collectSettings), like the Intervals.icu and Garmin keys. The manual
+   paste box stays as a fallback for rides the API does not return. */
 /** Returns the saved SYSTM token from localStorage ("" when none).
  * @returns {string} The SYSTM token. */
 function getWahooToken(){
@@ -1766,6 +1809,7 @@ function matchWahoo(target, wotd){
 /* ---------------- Data loading ---------------- */
 var DATA = {user:null, info:null, targets:null, calendar:null, activities:[], history:null,
   status:null, suggestions:null, breakthroughs:[], program:null, icuWellness:null, garminSpo2:null,
+  icuActivities:null,
   targetDays:{}}; /* Daily Summary history, by YYYY-MM-DD: {daily, completed} Low/High/Peak per day, last 90 days. */
 
 /** Loads everything the dashboard needs from Xert (profile, training info, daily summary, calendar, status, fitness history, suggestions, breakthroughs, activities for the last 90 days, program progress) and, when configured, Intervals.icu wellness and activities. A 404 on an optional endpoint is treated as "not available", not an error; other failures are collected and shown.
@@ -2754,6 +2798,262 @@ function renderProgram(){
   box.innerHTML = "<p>" + lines.join("</p><p>") + "</p>";
 }
 
+/* ---------------- Analysis page ----------------
+   A third view (#analysis): in-depth riding analysis, kept off the main
+   dashboard so it stays clean. Best power is modeled from the Xert
+   signature; best efforts, totals and records come from the Intervals.icu
+   activity list; the path to peak compares live values with the 2024 peak
+   and the Dec 3 frontier projections. Modeled and measured are labelled
+   wherever the distinction applies; anything that cannot be sourced is
+   left out, not estimated.
+   The Intervals activity list is loaded lazily, only when this view is
+   opened — it is the full history (hundreds of activities), so loading it
+   on every dashboard visit would slow startup for a page the rider may
+   not open. */
+var ANALYSIS = {promise: null, loaded: false, error: ""};
+/** The rider's 2024 peak, and the Dec 3 frontier projections for
+ * 5-minute power (Pinewood, Sep 18, 2027). Projections, not promises. */
+var PEAK = {ctl: 131, ctlDate: "Jun 9, 2024", eft: 254, eftDate: "Apr 2025",
+  fiveMin: {h10: 13, h12: 21, h15: 23}};
+/** The local day an Intervals.icu activity falls on. Intervals returns
+ * start_date_local (local time) as well as start_date (UTC); the local
+ * one is the ride's day.
+ * @param {Object} a - The activity.
+ * @returns {string} The local day, or "" when there is no start date. */
+function icuRideDay(a){
+  var s = String((a && a.start_date_local) || "").trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  return actDay(a);
+}
+/** True when an Intervals.icu activity is a ride of any kind (road,
+ * virtual, mountain, gravel, e-bike). Walks, runs and the rest are not
+ * rides, so they never count in the totals or records.
+ * @param {Object} a - The activity.
+ * @returns {boolean} Whether it is a ride. */
+function isIcuRide(a){
+  return /ride/i.test(String((a && a.type) || ""));
+}
+/** Loads the full Intervals.icu activity history in two windows (the
+ * list caps at 500 per call, and the history is bigger than that).
+ * @returns {Promise<Array>} The activities, newest first within each window.
+ */
+async function loadIcuActivities(){
+  var today = new Date();
+  var id = encodeURIComponent(icuCreds().id);
+  var w1 = icuFetch("/athlete/" + id + "/activities?oldest=" + isoDay(addDays(today, -1095)) + "&newest=" + isoDay(addDays(today, -548)) + "&limit=500");
+  var w2 = icuFetch("/athlete/" + id + "/activities?oldest=" + isoDay(addDays(today, -547)) + "&newest=" + isoDay(today) + "&limit=500");
+  var parts = await Promise.all([w1, w2]);
+  var out = [];
+  parts.forEach(function(p){ if (Array.isArray(p)) out = out.concat(p); });
+  return out;
+}
+/** Loads the Intervals activity history once and caches it. A failed load
+ * clears the promise so reopening the page retries.
+ * @returns {Promise<Array>} The activities.
+ */
+function ensureAnalysisData(){
+  if (ANALYSIS.promise) return ANALYSIS.promise;
+  ANALYSIS.error = "";
+  ANALYSIS.promise = loadIcuActivities().then(function(list){
+    DATA.icuActivities = list;
+    ANALYSIS.loaded = true;
+    return list;
+  }).catch(function(e){
+    ANALYSIS.error = e && e.message ? e.message : "Couldn't load your rides.";
+    ANALYSIS.promise = null;
+    throw e;
+  });
+  return ANALYSIS.promise;
+}
+/** Formats minutes as "27h 17m", or "51m" under an hour.
+ * @param {number} mins - Minutes.
+ * @returns {string} The formatted duration. */
+function fmtHrs(mins){
+  mins = Math.round(mins || 0);
+  if (mins <= 0) return "0h 00m";
+  var h = Math.floor(mins / 60), m = mins % 60;
+  if (!h) return m + "m";
+  return h + "h " + String(m).padStart(2, "0") + "m";
+}
+/** Formats seconds as "5:00" or "6:30".
+ * @param {number} secs - Seconds.
+ * @returns {string} The formatted duration. */
+function fmtMinSec(secs){
+  secs = Math.round(secs || 0);
+  if (secs <= 0) return "0:00";
+  return Math.floor(secs / 60) + ":" + String(secs % 60).padStart(2, "0");
+}
+/** Formats metres as kilometres with one decimal at most.
+ * @param {number} m - Metres.
+ * @returns {string} The formatted distance. */
+function fmtKm1(m){
+  return ((m || 0) / 1000).toLocaleString("en-US", {maximumFractionDigits: 1}) + " km";
+}
+/** Best power at 5 / 10 / 20 / 60 minutes from the Xert signature, using
+ * Xert's power-duration model: P(t) = TP + HIE ÷ t. W/kg only when the
+ * Xert profile carries a sane weight; otherwise watts only.
+ * @param {Object} sig - The signature ({ftp, hie}).
+ * @param {number|null} weightKg - The rider's weight in kg.
+ * @returns {Array<{mins: number, watts: number, wkg: number|null}>|null} The best-power rows, or null with no signature. */
+function bestPowerFromSig(sig, weightKg){
+  if (!sig || !sig.ftp || !sig.hie) return null;
+  var tp = +sig.ftp, hie = +sig.hie * 1000;
+  var w = (typeof weightKg === "number" && weightKg >= 50 && weightKg <= 150) ? weightKg : null;
+  return [5, 10, 20, 60].map(function(mins){
+    var watts = tp + hie / (mins * 60);
+    return {mins: mins, watts: watts, wkg: w ? watts / w : null};
+  });
+}
+/** Renders the Analysis page: best power, observed best efforts, riding
+ * totals, record rides, and the path to peak. Sections that need data
+ * that isn't loaded yet say so plainly and load it; sections that need
+ * Intervals.icu say what to add in Settings. */
+function renderAnalysis(){
+  var empty = $("analysisEmpty"), main = $("analysis");
+  if (!isConnected()){
+    if (empty) empty.classList.remove("hidden");
+    if (main) main.classList.add("hidden");
+    return;
+  }
+  if (empty) empty.classList.add("hidden");
+  if (main) main.classList.remove("hidden");
+  $("analysisAsOf").textContent = "As of " + fmtDate(new Date()) + ".";
+  var sig = (DATA.user && DATA.user.signature) || (DATA.info && DATA.info.signature) || null;
+  var weight = (DATA.user && typeof DATA.user.weight === "number") ? DATA.user.weight : null;
+
+  /* Best power, modeled from the signature. */
+  var bp = $("bestPowerBody");
+  var best = bestPowerFromSig(sig, weight);
+  if (!best){
+    bp.innerHTML = '<p class="small">No fitness signature from Xert yet.</p>';
+  } else {
+    var html = '<div class="stat-row">';
+    best.forEach(function(b){
+      html += '<div class="stat"><div class="num">' + Math.round(b.watts) + '<span class="small"> W</span></div><div class="lbl">' + b.mins + ' min</div>' +
+        (b.wkg != null ? '<div class="small">' + b.wkg.toFixed(2) + ' W/kg</div>' : "") + '</div>';
+    });
+    html += '</div><p class="small" style="margin-top:8px">P(t) = TP + HIE &divide; t, from your Xert signature (TP ' + Math.round(sig.ftp) + ' W, HIE ' + (+sig.hie).toFixed(1) + ' kJ)' +
+      (weight != null ? ' at ' + weight.toFixed(1) + ' kg from your Xert profile.' : '. No weight on your Xert profile, so watts only.') + '</p>';
+    bp.innerHTML = html;
+  }
+
+  /* Observed best efforts: the best single effort Intervals.icu's power
+     model found in each ride — icu_pm_ftp_watts over icu_pm_ftp_secs,
+     one per ride, 3 to 30 minutes — top 5 by watts. True bests over set
+     durations (5 / 10 / 15 / 20 min) need each ride's power stream,
+     which the dashboard doesn't fetch, so this is the closest honest
+     list, labelled as what it is. Never check average_watts: Intervals
+     never returns that field in the activity list — the real fields are
+     icu_weighted_avg_watts, device_watts and power_meter. */
+  var be = $("bestEffortsBody");
+  if (!icuReady()){
+    be.innerHTML = '<p class="small">Add Intervals.icu in Settings to turn this on.</p>';
+  } else {
+    if (!ANALYSIS.loaded && !ANALYSIS.promise){
+      ensureAnalysisData().then(renderAnalysis, renderAnalysis);
+    }
+    if (ANALYSIS.error){
+      be.innerHTML = '<p class="small">Couldn&rsquo;t load your rides: ' + esc(ANALYSIS.error) + '</p>';
+    } else if (!ANALYSIS.loaded){
+      be.innerHTML = '<p class="small">Loading your rides&hellip;</p>';
+    } else {
+      var rides = (DATA.icuActivities || []).filter(isIcuRide);
+      var efforts = rides.filter(function(a){ return a.icu_pm_ftp_watts != null && a.icu_pm_ftp_secs != null; })
+        .sort(function(a, b){ return (+b.icu_pm_ftp_watts) - (+a.icu_pm_ftp_watts); }).slice(0, 5);
+      var out = "";
+      if (efforts.length){
+        efforts.forEach(function(a){
+          var w = Math.round(+a.icu_pm_ftp_watts), secs = Math.round(+a.icu_pm_ftp_secs);
+          var d = a.icu_rolling_ftp_delta != null ? +a.icu_rolling_ftp_delta : 0;
+          out += '<div class="kv"><span><b class="mono">' + w + ' W</b> &middot; ' + fmtMinSec(secs) + '<br><span class="small">' + esc(a.name || "Ride") + ' &middot; ' + esc(icuRideDay(a)) + '</span></span>' +
+            (d > 0 ? '<b class="mono" style="color:var(--accent)">FTP UP +' + Math.round(d) + ' W</b>' : '') + '</div>';
+        });
+      } else {
+        out += '<p class="small">No ride in this history has a measured best effort yet.</p>';
+      }
+      out += '<p class="small" style="margin-top:8px">Best single effort in each ride, as Intervals.icu&rsquo;s power model found it — one per ride, 3 to 30 minutes. True bests over set durations (5 / 10 / 15 / 20 min) need each ride&rsquo;s power stream, which this dashboard doesn&rsquo;t fetch.</p>';
+      be.innerHTML = out;
+    }
+  }
+
+  /* Riding totals and record rides, from the same activity list. */
+  var rt = $("rideTotalsBody"), rr = $("recordRidesBody");
+  if (!icuReady()){
+    rt.innerHTML = '<p class="small">Add Intervals.icu in Settings to turn this on.</p>';
+    rr.innerHTML = '<p class="small">Add Intervals.icu in Settings to turn this on.</p>';
+  } else if (ANALYSIS.error){
+    rt.innerHTML = '<p class="small">Couldn&rsquo;t load your rides: ' + esc(ANALYSIS.error) + '</p>';
+    rr.innerHTML = "";
+  } else if (!ANALYSIS.loaded){
+    rt.innerHTML = '<p class="small">Loading your rides&hellip;</p>';
+    rr.innerHTML = "";
+  } else {
+    var all = (DATA.icuActivities || []).filter(isIcuRide);
+    var today = new Date();
+    var wkStart = isoDay(mondayOf(today)), d28Start = isoDay(addDays(today, -27)), todayStr = isoDay(today);
+    function totals(fromDay, toDay){
+      var t = {count: 0, mins: 0, km: 0};
+      all.forEach(function(a){
+        var d = icuRideDay(a);
+        if (!d || d < fromDay || d > toDay) return;
+        t.count++;
+        t.mins += (a.moving_time || 0) / 60;
+        t.km += (a.distance || 0) / 1000;
+      });
+      return t;
+    }
+    function shortDay(s){
+      if (!s) return "";
+      var d = parseDay(s);
+      return isNaN(d.getTime()) ? s : d.toLocaleDateString("en-US", {month: "short", day: "numeric"});
+    }
+    function totLine(t){ return fmtHrs(t.mins) + " &middot; " + rideCount(t.count) + " &middot; " + t.km.toLocaleString("en-US", {maximumFractionDigits: 1}) + " km"; }
+    function kv(label, sub, val){ return '<div class="kv"><span>' + label + (sub ? '<br><span class="small">' + sub + '</span>' : '') + '</span><b class="mono">' + val + '</b></div>'; }
+    var w = totals(wkStart, todayStr), m28 = totals(d28Start, todayStr), allT = totals("0000-00-00", todayStr);
+    var html2 = kv("This week", shortDay(wkStart) + " &ndash; " + shortDay(todayStr), totLine(w)) +
+      kv("Last 28 days", shortDay(d28Start) + " &ndash; " + shortDay(todayStr), totLine(m28)) +
+      kv("All time", "", totLine(allT));
+    var recent = all.slice().sort(function(a, b){ return String(b.start_date_local || "").localeCompare(String(a.start_date_local || "")); })[0];
+    if (recent){
+      html2 += kv("Most recent ride", esc(recent.name || "Ride") + " &middot; " + esc(icuRideDay(recent)), fmtHrs((recent.moving_time || 0) / 60) + " &middot; " + fmtKm1(recent.distance || 0));
+    }
+    rt.innerHTML = all.length ? html2 : '<p class="small">No rides in this history.</p>';
+    if (!all.length){
+      rr.innerHTML = '<p class="small">No rides yet.</p>';
+    } else {
+      var longest = all.slice().sort(function(a, b){ return (b.moving_time || 0) - (a.moving_time || 0); })[0];
+      var furthest = all.slice().sort(function(a, b){ return (b.distance || 0) - (a.distance || 0); })[0];
+      rr.innerHTML = kv("Longest", esc(longest.name || "Ride") + " &middot; " + esc(icuRideDay(longest)) + " &middot; " + fmtKm1(longest.distance || 0), fmtHrs((longest.moving_time || 0) / 60)) +
+        kv("Furthest", esc(furthest.name || "Ride") + " &middot; " + esc(icuRideDay(furthest)) + " &middot; " + fmtHrs((furthest.moving_time || 0) / 60), fmtKm1(furthest.distance || 0));
+    }
+  }
+
+  /* Path to peak: live values against the 2024 peak and the Dec 3
+     frontier projections. Projections are labelled as projections. */
+  var pp = $("pathPeakBody");
+  var w = DATA.icuWellness;
+  var last = null;
+  if (w && w.length){
+    var rows = w.filter(function(r){ return r.id; }).sort(function(a, b){ return a.id < b.id ? -1 : 1; });
+    if (rows.length) last = rows[rows.length - 1];
+  }
+  var ctlNow = last && last.ctl != null ? Math.round(last.ctl) : null;
+  var eftNow = last ? eftpOf(last) : null;
+  if (eftNow != null) eftNow = Math.round(eftNow);
+  var fiveNow = best ? Math.round(best[0].watts) : null;
+  function kv2(label, val){ return '<div class="kv"><span>' + label + '</span><b class="mono">' + val + '</b></div>'; }
+  var html3 = "";
+  html3 += kv2("Fitness (CTL)", (ctlNow != null ? ctlNow : "—") + " &middot; peak " + PEAK.ctl + " (" + PEAK.ctlDate + ")");
+  html3 += kv2("eFTP", (eftNow != null ? eftNow + " W" : "—") + " &middot; peak " + PEAK.eft + " W (" + PEAK.eftDate + ")");
+  if (sig && sig.ftp) html3 += kv2("Threshold power (TP)", Math.round(sig.ftp) + " W");
+  if (fiveNow != null){
+    html3 += kv2("5-min power (modeled)", fiveNow + " W &middot; " + (fiveNow + PEAK.fiveMin.h12) + " W projected at 12 h/week");
+  }
+  html3 += '<p class="small" style="margin-top:8px">Projections from the Dec 3 frontier model for Pinewood (Sep 18, 2027): +' + PEAK.fiveMin.h10 + ' W at 10 h/week, +' + PEAK.fiveMin.h12 + ' W at 12, +' + PEAK.fiveMin.h15 + ' W at 15. Projections, not promises.</p>';
+  if (!icuReady()) html3 += '<p class="small">CTL and eFTP need Intervals.icu in Settings.</p>';
+  pp.innerHTML = html3;
+}
+
 /* ---------------- Confirm modal ---------------- */
 var modalCb = null;
 /** Shows the confirm modal with a title, body HTML and confirm label, and runs the callback only if the rider confirms. Every change in the app goes through here.
@@ -3470,6 +3770,8 @@ function restoreSettings(){
   $("icuId").value = localStorage.getItem(LS.icuId) || "";
   $("icuKey").value = localStorage.getItem(LS.icuKey) || "";
   $("garminKey").value = localStorage.getItem(LS.garminKey) || "";
+  $("wahooEmail").value = localStorage.getItem(LS.wahooEmail) || "";
+  $("wahooPass").value = localStorage.getItem(LS.wahooPass) || "";
   $("optHoursInput").value = getOptHours();
   var wl = getWahooList();
   if (wl.length){
@@ -3569,8 +3871,11 @@ $("connectWahooBtn").onclick = async function(){
     return;
   }
   setWahooToken(j.token);
+  /* Save the login with the token, so it survives a refresh like the
+     other Settings. Only saved on a successful connect. */
+  localStorage.setItem(LS.wahooEmail, email);
+  localStorage.setItem(LS.wahooPass, pass);
   saveServerSettings();
-  $("wahooPass").value = "";
   setWahooConnStatus("Connected to SYSTM" + (j.name ? " as " + j.name : "") + ". Refresh the library to pull your plan.");
   toast("Connected to SYSTM.");
 };
@@ -3825,6 +4130,7 @@ function renderAll(){
   renderSpo2();
   renderHrv();
   renderProgram();
+  renderAnalysis();
   $("optimizerBox").innerHTML = '<p class="small">Previews a plan for each race. Takes a few seconds.</p>' + optimizerForm();
   $("frontierLine").textContent = "";
   optimizerResult = null;
@@ -3881,13 +4187,13 @@ function toggleTheme(){
      addition to localStorage. The browser copy remains the working copy; KV
      is the cross-device copy. A failed fetch or save is non-fatal — the app
      keeps working on localStorage and never blocks on the server.
-   Xert OAuth tokens are NEVER sent to KV. The Intervals.icu API key, the Garmin Personal API key and the
-   Wahoo SYSTM token ARE synced (they are the rider's own credentials, kept
+   Xert OAuth tokens are NEVER sent to KV. The Intervals.icu API key, the Garmin Personal API key, the
+   Wahoo SYSTM email and password, and the Wahoo SYSTM token ARE synced (they are the rider's own credentials, kept
    in their own KV, keyed to their Access email) so they follow the rider
    across devices like the rest of Settings. */
 var settingsStoreAvailable = false;
-/** Collects the settings to sync, from localStorage. The Intervals.icu API key, the Garmin Personal API key and the Wahoo SYSTM token are included, so they follow the rider across devices. The Xert tokens are deliberately not included.
- * @returns {{races: Array, wahoo: Array, wahooDone: Array, icuId: string, icuKey: string, garminKey: string, wahooToken: string, theme: string}} The settings object. */
+/** Collects the settings to sync, from localStorage. The Intervals.icu API key, the Garmin Personal API key, the Wahoo SYSTM email and password, and the Wahoo SYSTM token are included, so they follow the rider across devices. The Xert tokens are deliberately not included.
+ * @returns {{races: Array, wahoo: Array, wahooDone: Array, icuId: string, icuKey: string, garminKey: string, wahooEmail: string, wahooPass: string, wahooToken: string, theme: string}} The settings object. */
 function collectSettings(){
   return {
     races: getRaces(),
@@ -3896,6 +4202,8 @@ function collectSettings(){
     icuId: (localStorage.getItem(LS.icuId) || "").trim(),
     icuKey: (localStorage.getItem(LS.icuKey) || "").trim(),
     garminKey: (localStorage.getItem(LS.garminKey) || "").trim(),
+    wahooEmail: (localStorage.getItem(LS.wahooEmail) || "").trim(),
+    wahooPass: (localStorage.getItem(LS.wahooPass) || "").trim(),
     wahooToken: getWahooToken(),
     sickDays: getSickDays(),
     tpHistory: getTpHistory(),
@@ -3918,6 +4226,8 @@ function applySettings(s){
   if (typeof s.icuId === "string" && s.icuId.trim()) localStorage.setItem(LS.icuId, s.icuId);
   if (typeof s.icuKey === "string" && s.icuKey.trim()) localStorage.setItem(LS.icuKey, s.icuKey);
   if (typeof s.garminKey === "string" && s.garminKey.trim()) localStorage.setItem(LS.garminKey, s.garminKey);
+  if (typeof s.wahooEmail === "string" && s.wahooEmail.trim()) localStorage.setItem(LS.wahooEmail, s.wahooEmail);
+  if (typeof s.wahooPass === "string" && s.wahooPass.trim()) localStorage.setItem(LS.wahooPass, s.wahooPass);
   if (typeof s.wahooToken === "string" && s.wahooToken.trim()) localStorage.setItem(LS.wahooToken, s.wahooToken);
   if (Array.isArray(s.sickDays) && (s.sickDays.length || !getSickDays().length)) localStorage.setItem(LS.sick, JSON.stringify(s.sickDays));
   if (Array.isArray(s.tpHistory) && (s.tpHistory.length || !getTpHistory().length)) localStorage.setItem(LS.tpHistory, JSON.stringify(s.tpHistory));
@@ -3934,7 +4244,7 @@ function hasMeaningfulSettings(s){
   function nonEmptyList(a){ return Array.isArray(a) && a.length > 0; }
   function nonEmptyString(v){ return typeof v === "string" && v.trim().length > 0; }
   return nonEmptyList(s.races) || nonEmptyList(s.wahoo) || nonEmptyList(s.wahooDone)
-    || nonEmptyString(s.icuId) || nonEmptyString(s.icuKey) || nonEmptyString(s.garminKey) || nonEmptyString(s.wahooToken)
+    || nonEmptyString(s.icuId) || nonEmptyString(s.icuKey) || nonEmptyString(s.garminKey) || nonEmptyString(s.wahooEmail) || nonEmptyString(s.wahooPass) || nonEmptyString(s.wahooToken)
     || nonEmptyList(s.sickDays) || nonEmptyList(s.tpHistory)
     || (typeof s.optHours === "number" && s.optHours !== 10);
 }
@@ -4049,17 +4359,23 @@ async function saveServerSettings(){
  */
 function currentView(){
   var h = (location.hash || "").replace(/^#\/?/, "");
-  return h === "settings" ? "settings" : "dashboard";
+  if (h === "settings") return "settings";
+  if (h === "analysis") return "analysis";
+  return "dashboard";
 }
 /** Shows one view and marks its nav tab active.
- * @param {string} name - "dashboard" or "settings".
+ * @param {string} name - "dashboard", "analysis" or "settings".
  */
 function applyRoute(name){
   var isSettings = name === "settings";
+  var isAnalysis = name === "analysis";
   $("view-settings").classList.toggle("hidden", !isSettings);
-  $("view-dashboard").classList.toggle("hidden", isSettings);
-  $("navDashboard").classList.toggle("active", !isSettings);
+  $("view-analysis").classList.toggle("hidden", !isAnalysis);
+  $("view-dashboard").classList.toggle("hidden", isSettings || isAnalysis);
+  $("navDashboard").classList.toggle("active", !isSettings && !isAnalysis);
   $("navSettings").classList.toggle("active", isSettings);
+  $("navAnalysis").classList.toggle("active", isAnalysis);
+  if (isAnalysis) renderAnalysis();
 }
 window.addEventListener("hashchange", function(){ applyRoute(currentView()); });
 

@@ -56,6 +56,19 @@ today or later only, so past days are recorded in Intervals.icu only.
 - **Change actions, each previewed and confirmed** — override today's XSS
   targets, replace today's workout (or make it a Magic Buckets day), send a
   workout to Garmin / Wahoo / Zwift, adapt or create a plan.
+- **Analysis page** — a third view (`#analysis`), kept off the main
+  dashboard: best power at 5 / 10 / 20 / 60 minutes modeled from the Xert
+  signature (P(t) = TP + HIE ÷ t, with W/kg from the Xert profile weight),
+  observed best efforts (the best single effort Intervals.icu's power
+  model found in each ride — icu_pm_ftp_watts over icu_pm_ftp_secs, top 5
+  by watts, with the FTP UP flag on rides that raised the rolling FTP),
+  riding totals for this week, the last 28 days and all time, record
+  rides (longest and furthest), and the path to the 2024 peak (live CTL /
+  eFTP against peak CTL 131 and peak eFTP 254, plus the Dec 3 frontier
+  projections for 5-minute power, labelled as projections). True bests
+  over set durations need each ride's power stream, which the dashboard
+  doesn't fetch. The Intervals activity history loads lazily, only when
+  the page is opened.
 
 ## Architecture
 
@@ -129,9 +142,9 @@ sign-in return.)
   (`https://api.thesufferfest.com/graphql`) via the same-origin Worker
   proxy (`functions/api/wahoo`); the official Wahoo Cloud API does not
   expose the SYSTM workout library, so it is not used for this. Your SYSTM
-  credentials are exchanged for a token server-side and never logged or
-  stored there; the token is kept only in your browser, like the Xert
-  tokens.
+  login is saved in the browser (and synced to the settings store on a
+  Cloudflare deployment, like the other Settings). The credentials are
+  exchanged for a token server-side and never logged or stored there.
 
 ### If sign-in fails with `invalid_scope`
 
@@ -170,9 +183,10 @@ stored on any server.
   default. The hosted copy is static files plus the Intervals.icu and Garmin
   proxy Functions and the settings store Function.
 - **Xert tokens are never stored in KV.** Xert OAuth tokens stay in browser
-  localStorage (per-device OAuth, as they should). The Intervals.icu key
-  and the Wahoo token ARE synced to KV (your own KV, keyed to your Access
-  email) so they follow you across devices, like the rest of Settings.
+  localStorage (per-device OAuth, as they should). The Intervals.icu key,
+  the Garmin key, the Wahoo SYSTM login and the Wahoo token ARE synced to
+  KV (your own KV, keyed to your Access email) so they follow you across
+  devices, like the rest of Settings.
 - **Xert Client ID is a public client ID.** It is in the code by design
   (OAuth + PKCE, no secret). It can only connect the account that owns that
   My App — it cannot connect anyone else's Xert account.
@@ -219,7 +233,8 @@ Two modes, by design:
   fetch or save never breaks the localStorage path.
 
 What is synced: races, the Wahoo ride list, the list of Wahoo rides marked
-done, the Intervals.icu athlete ID and API key, the Wahoo SYSTM token, and
+done, the Intervals.icu athlete ID and API key, the Garmin Personal API key,
+the Wahoo SYSTM email and password, the Wahoo SYSTM token, and
 the theme. What is **never** synced: Xert OAuth tokens.
 
 Settings shows a short sync status line, so a failed sync is visible
