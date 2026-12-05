@@ -2273,28 +2273,49 @@ function renderToday(){
     /* The Wahoo match below uses the planned workout's duration. */
     wotd = plannedDur ? {duration: plannedDur} : null;
   }
-  /* Wahoo match */
-  var m = matchWahoo(tx, wotd);
+  /* Wahoo match — replaced by a summary of the day's recorded ride(s)
+     once any ride is logged, so the suggestion doesn't linger after the
+     rider has already ridden. Before a ride, the suggestion shows as before. */
+  var ridesToday = (DATA.activities || []).filter(function(a){
+    return actDay(a) === VIEW.date && isRide(a);
+  });
   var wm = $("wahooMatch");
-  if (!m.list.length){
-    wm.innerHTML = '<p class="small">No Wahoo list yet — add rides in Settings.</p>';
+  if (ridesToday.length){
+    $("wahooTitle").textContent = isToday ? "Today's ride" : "That day's ride";
+    wm.innerHTML = ridesToday.map(function(a){
+      var s = a.summary || {}, x = s.xss || {};
+      var tot = x.total || ((x.low||0)+(x.high||0)+(x.peak||0));
+      var split = [];
+      if (Math.round(x.low || 0)) split.push(fmtXss(x.low) + " Low");
+      if (Math.round(x.high || 0)) split.push(fmtXss(x.high) + " High");
+      if (Math.round(x.peak || 0)) split.push(fmtXss(x.peak) + " Peak");
+      return '<div class="kv"><span><b>' + esc(a.name || a.activity_name || "Ride") + '</b></span>'
+        + '<b class="mono">' + fmtXss(tot) + ' XSS' + (s.duration ? ' · ' + Math.round(s.duration/60) + ' min' : '') + '</b></div>'
+        + (split.length ? '<p class="small">' + split.join(' · ') + '</p>' : '');
+    }).join("");
     $("wahooAlts").textContent = "";
-  } else if (m.best){
-    var b = m.best;
-    wm.innerHTML = '<div class="kv"><span><b>' + esc(b.ride.name) + '</b>' + (b.done ? ' <span class="badge">done before</span>' : ' <span class="badge good">not done yet</span>') + '</span>'
-      + '<b class="mono">' + (b.ride.mins ? b.ride.mins + " min" : "—") + (b.ride.focus ? " · " + esc(b.ride.focus) : "") + '</b></div>'
-      + '<p class="small" style="margin-top:6px">Best fit for ' + (isToday ? "today" : "that day") + ' (' + esc(m.want) + ' focus).</p>'
-      + (isToday ? '<div class="btnrow"><button class="btn ghost small" id="markWahooDone">' + (b.done ? "Mark as not done" : "Mark as done") + '</button>'
-      + '<button class="btn ghost small" id="sendWahooBtn">Send to Wahoo / Garmin / Zwift</button></div>' : "");
-    $("wahooAlts").innerHTML = m.list.slice(1, 3).map(function(x){
-      return esc(x.ride.name) + (x.ride.mins ? " · " + x.ride.mins + " min" : "") + (x.ride.focus ? " · " + esc(x.ride.focus) : "") + (x.done ? " (done)" : "");
-    }).join("<br>") || "";
-    if (isToday){
-      $("markWahooDone").onclick = function(){
-        setWahooDone(b.ride.name, !b.done);
-        renderToday();
-      };
-      $("sendWahooBtn").onclick = function(){ sendWorkoutFlow(b.ride.name); };
+  } else {
+    var m = matchWahoo(tx, wotd);
+    if (!m.list.length){
+      wm.innerHTML = '<p class="small">No Wahoo list yet — add rides in Settings.</p>';
+      $("wahooAlts").textContent = "";
+    } else if (m.best){
+      var b = m.best;
+      wm.innerHTML = '<div class="kv"><span><b>' + esc(b.ride.name) + '</b>' + (b.done ? ' <span class="badge">done before</span>' : ' <span class="badge good">not done yet</span>') + '</span>'
+        + '<b class="mono">' + (b.ride.mins ? b.ride.mins + " min" : "—") + (b.ride.focus ? " · " + esc(b.ride.focus) : "") + '</b></div>'
+        + '<p class="small" style="margin-top:6px">Best fit for ' + (isToday ? "today" : "that day") + ' (' + esc(m.want) + ' focus).</p>'
+        + (isToday ? '<div class="btnrow"><button class="btn ghost small" id="markWahooDone">' + (b.done ? "Mark as not done" : "Mark as done") + '</button>'
+        + '<button class="btn ghost small" id="sendWahooBtn">Send to Wahoo / Garmin / Zwift</button></div>' : "");
+      $("wahooAlts").innerHTML = m.list.slice(1, 3).map(function(x){
+        return esc(x.ride.name) + (x.ride.mins ? " · " + x.ride.mins + " min" : "") + (x.ride.focus ? " · " + esc(x.ride.focus) : "") + (x.done ? " (done)" : "");
+      }).join("<br>") || "";
+      if (isToday){
+        $("markWahooDone").onclick = function(){
+          setWahooDone(b.ride.name, !b.done);
+          renderToday();
+        };
+        $("sendWahooBtn").onclick = function(){ sendWorkoutFlow(b.ride.name); };
+      }
     }
   }
   /* Xert suggestions (today only). */
