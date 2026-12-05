@@ -2283,15 +2283,28 @@ function renderToday(){
   if (ridesToday.length){
     $("wahooTitle").textContent = isToday ? "Today's ride" : "That day's ride";
     wm.innerHTML = ridesToday.map(function(a){
-      var s = a.summary || {}, x = s.xss || {};
+      var s = a.summary || {}, x = s.xss || {}, sess = s.session || {};
       var tot = x.total || ((x.low||0)+(x.high||0)+(x.peak||0));
       var split = [];
       if (Math.round(x.low || 0)) split.push(fmtXss(x.low) + " Low");
       if (Math.round(x.high || 0)) split.push(fmtXss(x.high) + " High");
       if (Math.round(x.peak || 0)) split.push(fmtXss(x.peak) + " Peak");
+      /* Extra stats, from the ride's recorded session totals (Xert's
+         summary.session). Each shows only when the ride has it, so a ride
+         without power or heart rate just shows fewer stats. Distance is
+         km in the summary; the >1000 guard catches it if it ever comes
+         back in metres. */
+      var stats = [];
+      if (sess.avg_power) stats.push(Math.round(sess.avg_power) + " W avg");
+      if (s.distance) stats.push((s.distance > 1000 ? s.distance / 1000 : s.distance).toFixed(1) + " km");
+      if (sess.avg_heart_rate) stats.push("HR " + Math.round(sess.avg_heart_rate) + " avg");
+      if (sess.max_heart_rate) stats.push(Math.round(sess.max_heart_rate) + " max");
+      if (sess.max_cadence) stats.push("Cad " + Math.round(sess.max_cadence) + " max");
+      stats.push(/virtual/i.test(a.activity_type || a.type || "") ? "Indoor" : "Outdoor");
       return '<div class="kv"><span><b>' + esc(a.name || a.activity_name || "Ride") + '</b></span>'
         + '<b class="mono">' + fmtXss(tot) + ' XSS' + (s.duration ? ' · ' + Math.round(s.duration/60) + ' min' : '') + '</b></div>'
-        + (split.length ? '<p class="small">' + split.join(' · ') + '</p>' : '');
+        + (split.length ? '<p class="small">' + split.join(' · ') + '</p>' : '')
+        + '<p class="small">' + stats.join(' · ') + '</p>';
     }).join("");
     $("wahooAlts").textContent = "";
   } else {
