@@ -1956,13 +1956,17 @@ function plannedXss(cal, from, to){
   });
   return out;
 }
-/** Normalises one Daily Summary day ({daily, completed} as {xss, xlss, xhss, xpss}) into the dashboard's Low/High/Peak shape.
+/** Normalises one Daily Summary day ({daily, completed} as {total, low, high, peak}) into the dashboard's Low/High/Peak shape. Xert's Daily Summary sends low/high/peak/total; the xlss/xhss/xpss/xss spellings are kept as a fallback.
  * @param {Object} d - One day from the Daily Summary.
  * @returns {{daily: Object, completed: Object}} The day's target and completed XSS. */
 function normTargetDay(d){
   function norm(x){
     if (!x) return {low:0, high:0, peak:0, total:0};
-    return {low: x.xlss || 0, high: x.xhss || 0, peak: x.xpss || 0, total: x.xss || ((x.xlss||0)+(x.xhss||0)+(x.xpss||0))};
+    var low = x.low != null ? x.low : (x.xlss || 0);
+    var high = x.high != null ? x.high : (x.xhss || 0);
+    var peak = x.peak != null ? x.peak : (x.xpss || 0);
+    var total = x.total != null ? x.total : (x.xss || (low + high + peak));
+    return {low: low, high: high, peak: peak, total: total};
   }
   return {daily: norm(d.daily), completed: norm(d.completed)};
 }
@@ -2183,8 +2187,13 @@ function renderToday(){
      calendar plan and the activities for that day). */
   var tx, done, wotd;
   if (isToday){
-    tx = (t && t.daily) || (t && t.target_xss) || (info && info.target_xss) || null;
-    done = (t && t.completed) || null;
+    /* Today's target and completed live under the day's entry in the
+       Daily Summary (targetDays), not at the top level of the targets
+       response — reading t.daily / t.completed directly always came
+       back empty, so Today showed 0 completed. */
+    var td0 = targetDay(isoDay(new Date()));
+    tx = (td0 && td0.daily) || (t && t.daily) || (t && t.target_xss) || (info && info.target_xss) || null;
+    done = (td0 && td0.completed) || (t && t.completed) || null;
     wotd = (info && info.wotd) || (t && t.wotd) || null;
   } else {
     var td = targetDay(VIEW.date);
@@ -2326,8 +2335,12 @@ function renderBuckets(){
      Summary; a past day from the loaded history. */
   var tx, done;
   if (isToday){
-    tx = (t && t.daily) || (t && t.target_xss) || (info && info.target_xss) || null;
-    done = (t && t.completed) || null;
+    /* Same as the Today card: today's target and completed live under
+       the day's entry in the Daily Summary (targetDays), not at the top
+       level of the targets response. */
+    var td0 = targetDay(isoDay(new Date()));
+    tx = (td0 && td0.daily) || (t && t.daily) || (t && t.target_xss) || (info && info.target_xss) || null;
+    done = (td0 && td0.completed) || (t && t.completed) || null;
   } else {
     var td = targetDay(VIEW.date);
     tx = td ? td.daily : null;
